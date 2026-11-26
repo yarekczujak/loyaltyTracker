@@ -1,0 +1,12 @@
+# the images need the manifests, packages/shared/src, apps/api and apps/panel only
+**/node_modules
+.git
+apps/mobile
+!apps/mobile/package.json
+apps/QR
+apps/api/test
+apps/panel/test
+apps/panel/dist
+apps/api/.env
+tools
+**/*.md

@@ -1,0 +1,26 @@
+{
+  "name": "loyalty-tracker",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm --workspace mobile run start",
+    "typecheck": "npm --workspace mobile run typecheck && npm --workspace @loyalty/shared run typecheck && npm --workspace @loyalty/api run typecheck && npm --workspace @loyalty/panel run typecheck",
+    "test": "npm --workspace mobile test && npm --workspace @loyalty/shared test && npm --workspace @loyalty/api test && npm --workspace @loyalty/panel test && npm run test:tools",
+    "test:tools": "node --test 'tools/test/*.test.mjs'",
+    "till-qr": "node tools/till-qr.mjs",
+    "brand-assets": "node tools/fill-troll-holes.mjs && node tools/trim-troll.mjs && node tools/make-stamp.mjs && node tools/make-card-stamp.mjs && node tools/till-qr.mjs"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "jimp": "^2.2.0",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4"
+  }
+}

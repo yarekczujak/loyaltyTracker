@@ -1,0 +1,24 @@
+# The dev tunnel (https://<tunnel>.devtunnels.ms, its own certificate) → this machine's port 443 → here.
+# The tunnel speaks HTTPS to port 443, so Caddy answers with a certificate of its own local CA.
+{
+	auto_https disable_redirects
+	# the tunnel may come without SNI or with any host name
+	default_sni localhost
+}
+
+https://localhost, https://{$PUBLIC_HOST:localhost} {
+	tls internal
+	encode zstd gzip
+
+	@api path /panel/* /app/* /health
+	handle @api {
+		reverse_proxy api:3000
+	}
+
+	# the panel (apps/panel): its routes all give index.html
+	handle {
+		root * /srv/panel
+		try_files {path} /index.html
+		file_server
+	}
+}

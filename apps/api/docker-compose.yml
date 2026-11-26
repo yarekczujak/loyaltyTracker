@@ -1,0 +1,60 @@
+# The API with its own Postgres, behind Caddy on this machine's port 443 - the port the dev tunnel forwards to.
+# The settings in .env (see .env.example).
+#   docker compose -f apps/api/docker-compose.yml up -d --build
+#   docker compose -f apps/api/docker-compose.yml run --rm api npm run seed
+name: loyalty
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loyalty
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: loyalty
+    # no ports: the database is seen by the api only, inside this stack's network
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "loyalty", "-d", "loyalty"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://loyalty:${POSTGRES_PASSWORD}@db:5432/loyalty
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # the panel (apps/panel) built into Caddy
+  caddy:
+    build:
+      context: ../..
+      dockerfile: apps/panel/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    environment:
+      # the tunnel's host name, e.g. n5xf425v-443.eun1.devtunnels.ms
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
