@@ -3,8 +3,9 @@ import {Alert, StyleSheet} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {act, fireEvent, screen} from '@testing-library/react-native';
 
+import {LoyaltyProvider} from '../src/context/LoyaltyContext';
 import {colors} from '../src/theme';
-import {renderApp, scanTill, seedCard, withLoyalty} from '../test-utils/loyalty';
+import {renderApp, scanTill, seedCard, testService, withLoyalty} from '../test-utils/loyalty';
 
 const MESSAGE = 'Wykorzystać 10 pieczątek na mały lawasz gratis? Pokaż następny ekran przy kasie.';
 
@@ -100,4 +101,47 @@ test('the scanner has no demo button - a stamp comes only from scanning the till
   expect(screen.queryByText('Symuluj skan kodu z kasy')).toBeNull();
   expect(screen.queryByText(/DEMO/)).toBeNull();
   expect(screen.queryByTestId('demo-panel')).toBeNull();
+});
+
+describe('a till removed in the panel', () => {
+  test('its code: "To nie ten kod", no stamp', async () => {
+    await seedCard(3, 0, {tills: ['lokal-2']});
+    await renderApp('/scan');
+    await scanTill();
+    expect(await screen.findByText('To nie ten kod')).toBeOnTheScreen();
+    expect(StyleSheet.flatten(screen.getByTestId('scan-frame').props.style).borderColor).toBe(colors.accent);
+  });
+
+  test('a till that works: the stamp, as ever', async () => {
+    await seedCard(3, 0, {tills: ['lokal-1']});
+    await renderApp('/scan');
+    await scanTill();
+    expect(StyleSheet.flatten(screen.getByTestId('scan-frame').props.style).borderColor).toBe(colors.reward);
+  });
+});
+
+test('an old code (of a till added again, or printed before): the server says so - "To nie ten kod", no stamp', async () => {
+  await seedCard(3);
+  const sent: string[] = [];
+  const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+    const path = new URL(String(input)).pathname;
+    sent.push(`${init.method ?? 'GET'} ${path}`);
+    if (path === '/app/tills/check') {
+      return new Response(JSON.stringify({ok: false}), {status: 200});
+    }
+    throw new TypeError('Network request failed');
+  };
+  function Provider({children}: {children: React.ReactNode}) {
+    const [service] = React.useState(() => testService(fetch));
+    return (
+      <LoyaltyProvider service={service}>
+        {children}
+      </LoyaltyProvider>
+    );
+  }
+  await renderApp('/scan', Provider);
+  await scanTill();
+  expect(await screen.findByText('To nie ten kod')).toBeOnTheScreen();
+  expect(sent).not.toContain('POST /app/scans');
+  expect(StyleSheet.flatten(screen.getByTestId('scan-frame').props.style).borderColor).toBe(colors.accent);
 });

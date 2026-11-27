@@ -100,7 +100,8 @@ export function createApi(base = '') {
     async putFile<T>(path: string, file: File) {
       const res = await fetch(base + path, {
         method: 'PUT',
-        headers: {'content-type': file.type, ...(token ? {authorization: `Bearer ${token}`} : {})},
+        // the server tells the image by its bytes - the browser's type may be anything, or none
+        headers: {'content-type': 'application/octet-stream', ...(token ? {authorization: `Bearer ${token}`} : {})},
         body: await readFile(file),
       });
       const data = await res.json().catch(() => ({}));
@@ -127,8 +128,10 @@ const MESSAGES: Record<string, string> = {
   'already-voided': 'Ta pieczątka jest już anulowana',
   'not-a-stamp': 'Anulować można tylko pieczątkę',
   'invalid-dates': 'Koniec nie może być przed początkiem',
+  'promotion-overlap': 'W tym terminie jest już inna promocja',
   'cannot-remove-self': 'Nie możesz usunąć samego siebie',
   'wrong-password': 'Złe obecne hasło',
+  'no-access': 'Brak dostępu do panelu',
   'not-an-image': 'To nie jest obraz PNG ani JPEG',
   'invalid-request': 'Sprawdź pola formularza',
   forbidden: 'Nie masz do tego dostępu',

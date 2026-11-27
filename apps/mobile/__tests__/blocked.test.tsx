@@ -28,7 +28,7 @@ async function blockingServer() {
   function Provider({children}: {children: React.ReactNode}) {
     const [service] = React.useState(() => testService(fetch));
     return (
-      <LoyaltyProvider service={service} devFillTo={null}>
+      <LoyaltyProvider service={service}>
         {children}
       </LoyaltyProvider>
     );
@@ -94,7 +94,7 @@ async function liveServer() {
   function Provider({children}: {children: React.ReactNode}) {
     const [service] = React.useState(() => testService(fetch));
     return (
-      <LoyaltyProvider service={service} devFillTo={null}>
+      <LoyaltyProvider service={service}>
         {children}
       </LoyaltyProvider>
     );

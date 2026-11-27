@@ -39,11 +39,15 @@ export const TROLL_KEBAB: NewBusiness = {
     },
   },
   program: {id: 'troll-kebab-stamps', stampsRequired: 10, rewardName: 'mały lawasz'},
-  // the till whose QR code is printed already (npm run till-qr): LT1:TILL:troll-kebab:lokal-1
+  // its code gets a random part (LT1:TILL:troll-kebab:lokal-1:XXXXX) - printed from the panel
   tills: [{id: 'lokal-1', label: 'Dębe Wielkie, ul. Skrzyneckiego 2'}],
 };
 
-/** Troll Kebab, with its owner if given */
-export function seedTrollKebab(db: Db, owner?: {email: string; password: string}) {
-  return createBusiness(db, {...TROLL_KEBAB, ...(owner ? {owner: {...owner, name: 'Właściciel'}} : {})});
+/** Troll Kebab, with its owner if given; `tillSecret`: the till code's random part (tests), drawn if not given */
+export function seedTrollKebab(db: Db, owner?: {email: string; password: string}, {tillSecret}: {tillSecret?: string} = {}) {
+  return createBusiness(db, {
+    ...TROLL_KEBAB,
+    tills: TROLL_KEBAB.tills.map(t => ({...t, ...(tillSecret ? {secret: tillSecret} : {})})),
+    ...(owner ? {owner: {...owner, name: 'Właściciel'}} : {}),
+  });
 }

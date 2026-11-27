@@ -12,7 +12,7 @@ import {formatDateTime} from '../utils/format';
 
 /** shown to the cashier right after the reward was taken - the time and the code make a screenshot useless */
 export default function RewardScreen() {
-  const {state, program} = useLoyalty();
+  const {state, promoTitle} = useLoyalty();
   const redeemedAt = useMemo(() => {
     const last = [...state.events].reverse().find(e => e.type === 'redeem');
     return last ? formatDateTime(last.createdAt) : '';
@@ -23,7 +23,7 @@ export default function RewardScreen() {
       <View style={styles.center}>
         <Text style={styles.small}>POKAŻ TEN EKRAN PRZY KASIE</Text>
         <KebabIcon size={160} />
-        <Text style={styles.big}>{`${program.rewardName.toUpperCase()} GRATIS`}</Text>
+        <Text style={styles.big}>{`${promoTitle.toUpperCase()} GRATIS`}</Text>
         <Text style={styles.hand}>Siła smaku!</Text>
         <View style={styles.meta}>
           <Text style={styles.metaText}>Odebrano: {redeemedAt}</Text>

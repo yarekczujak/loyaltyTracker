@@ -4,9 +4,9 @@ import {fileURLToPath} from 'node:url';
 import {Jimp} from 'jimp';
 import jsQR from 'jsqr';
 
-import {tillQrPng, tillQrSvg} from '../till-qr-lib.mjs';
+import {tillQrPayload, tillQrPng, tillQrSvg} from '../till-qr-lib.mjs';
 
-const PAYLOAD = 'LT1:TILL:troll-kebab:lokal-1';
+const PAYLOAD = 'LT1:TILL:troll-kebab:l-1:5JQPX';
 const LOGO = fileURLToPath(new URL('../../apps/mobile/assets/android-icon-foreground.png', import.meta.url));
 
 async function decode(png) {
@@ -70,4 +70,13 @@ test('the SVG code carries the logo, centred', async () => {
   const [x, y, w, h] = img.slice(1).map(Number);
   assert.ok(Math.abs(x + w / 2 - size / 2) < 0.01);
   assert.ok(Math.abs(y + h / 2 - size / 2) < 0.01);
+});
+
+test("the code from the business, the till and its random part (the panel's Kasy shows it)", () => {
+  assert.equal(tillQrPayload(['troll-kebab', 'l-1', '5JQPX']), 'LT1:TILL:troll-kebab:l-1:5JQPX');
+});
+
+test('without the random part: no code - the server takes none without it', () => {
+  assert.throws(() => tillQrPayload(['troll-kebab', 'l-1']), /random part/);
+  assert.throws(() => tillQrPayload([]), /random part/);
 });

@@ -3,7 +3,8 @@ import {useParams} from 'react-router';
 
 import {errorMessage} from '../api.ts';
 import {usePanel} from '../context.ts';
-import {Card, Field, FormNote, Loading, date, dateTime, useForm, useLoad} from '../ui.tsx';
+import {DataTable} from '../table.tsx';
+import {Card, ConfirmDialog, Field, FormNote, Loading, date, useForm, useLoad} from '../ui.tsx';
 import {ASSET_PLACES, type Assets} from './Logos.tsx';
 
 const useBusiness = () => {
@@ -31,7 +32,7 @@ function useAction(after: () => unknown) {
 type Till = {id: string; label: string; qr: string};
 
 /** the till's code from the server, with the chosen logo in the middle - to print */
-function TillQr({till, base, version}: {till: Till; base: string; version: string}) {
+function TillQr({till, base, version, onRemove}: {till: Till; base: string; version: string; onRemove: () => void}) {
   const {api} = usePanel();
   const [src, setSrc] = useState<string | undefined>();
   useEffect(() => {
@@ -49,6 +50,9 @@ function TillQr({till, base, version}: {till: Till; base: string; version: strin
           </a>
         )}
       </figcaption>
+      <button type="button" className="remove" aria-label={`Usuń kasę: ${till.label}`} onClick={onRemove}>
+        ×
+      </button>
     </figure>
   );
 }
@@ -58,20 +62,20 @@ export function Tills() {
   const base = useBusiness();
   const {data, error, reload} = useLoad(() => api.get<{tills: Till[]}>(`${base}/tills`), [api, base]);
   const {data: assets, reload: reloadAssets} = useLoad(() => api.get<Assets>(`${base}/assets`), [api, base]);
-  const action = useAction(reloadAssets);
+  const action = useAction(() => Promise.all([reload(), reloadAssets()]));
+  /** the till asked about before it goes */
+  const [removing, setRemoving] = useState<Till | null>(null);
   const form = useForm({id: '', label: ''});
   const add = form.submit(async v => {
     await api.post(`${base}/tills`, {id: v.id.trim(), label: v.label.trim()});
     form.setValues({id: '', label: ''});
     await reload();
   });
-  const uploaded = ASSET_PLACES.filter(p => assets?.assets[p.kind]);
   // the codes are drawn again when the logo in them changes
   const version = `${assets?.qrLogo}:${assets?.assets[assets?.qrLogo ?? ''] ?? ''}`;
   return (
     <>
       <Card title="Kasy">
-        <p className="muted">Kod QR kasy wydrukuj i pokazuj klientowi przy płaceniu - skan daje pieczątkę.</p>
         {assets && (
           <div className="field narrow">
             <label htmlFor="qr-logo">Logo w kodzie QR</label>
@@ -79,14 +83,13 @@ export function Tills() {
               id="qr-logo"
               value={assets.qrLogo}
               onChange={e => action.run(() => api.put(`${base}/qr-logo`, {kind: e.target.value}))()}>
+              <option value="none">Brak logo</option>
               {ASSET_PLACES.map(p => (
                 <option key={p.kind} value={p.kind} disabled={!assets.assets[p.kind]}>
                   {p.name}
-                  {assets.assets[p.kind] ? '' : ' (brak - wgraj w zakładce Logo)'}
                 </option>
               ))}
             </select>
-            {uploaded.length === 0 && <small>Bez wgranego logo kod jest bez logo w środku.</small>}
           </div>
         )}
         <FormNote error={action.error} />
@@ -95,16 +98,34 @@ export function Tills() {
         ) : (
           <div className="tills">
             {data.tills.map(t => (
-              <TillQr key={t.id} till={t} base={base} version={version} />
+              <TillQr
+                key={t.id}
+                till={t}
+                base={base}
+                version={version}
+                onRemove={() => setRemoving(t)}
+              />
             ))}
           </div>
         )}
       </Card>
+      {removing && (
+        <ConfirmDialog
+          question="Czy na pewno chcesz usunąć?"
+          confirm="Usuń"
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            const till = removing;
+            setRemoving(null);
+            action.run(() => api.del(`${base}/tills/${till.id}`))();
+          }}
+        />
+      )}
       <form onSubmit={add}>
         <Card title="Nowa kasa">
           <div className="grid">
-            <Field label="Identyfikator kasy" required pattern="[a-z0-9-]{1,40}" hint="np. lokal-2" {...form.field('id')} />
-            <Field label="Opis" required hint="np. adres lokalu" {...form.field('label')} />
+            <Field label="Identyfikator kasy" required pattern="[a-z0-9-]{1,40}" {...form.field('id')} />
+            <Field label="Opis" required {...form.field('label')} />
           </div>
           <FormNote error={form.error} />
           <button type="submit">Dodaj kasę</button>
@@ -125,9 +146,24 @@ export function Promotions() {
   const action = useAction(reload);
   const empty = {title: '', body: '', badge: '', validFrom: '', validTo: ''};
   const form = useForm(empty);
-  const add = form.submit(async v => {
-    await api.post(`${base}/promotions`, {...v, badge: v.badge || undefined});
+  /** the promotion in the form, or null: a new one */
+  const [editing, setEditing] = useState<Promotion | null>(null);
+  const startNew = () => {
+    setEditing(null);
     form.setValues(empty);
+  };
+  const edit = (p: Promotion) => {
+    setEditing(p);
+    form.setValues({title: p.title, body: p.body, badge: p.badge ?? '', validFrom: p.validFrom, validTo: p.validTo});
+  };
+  const save = form.submit(async v => {
+    const body = {...v, badge: v.badge || undefined};
+    if (editing) {
+      await api.put(`${base}/promotions/${editing.id}`, body);
+    } else {
+      await api.post(`${base}/promotions`, body);
+    }
+    startNew();
     await reload();
   });
   return (
@@ -136,109 +172,72 @@ export function Promotions() {
         <FormNote error={action.error} />
         {!data ? (
           <Loading error={error} />
-        ) : data.promotions.length === 0 ? (
-          <p className="muted">Brak promocji.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Tytuł</th>
-                <th>Treść</th>
-                <th>Etykieta</th>
-                <th>Ważna</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {data.promotions.map(p => (
-                <tr key={p.id}>
-                  <td>{p.title}</td>
-                  <td>{p.body}</td>
-                  <td>{p.badge && <span className="badge">{p.badge}</span>}</td>
-                  <td>
-                    {date(p.validFrom)} – {date(p.validTo)}
-                  </td>
-                  <td className="num">
-                    <button type="button" className="ghost small" onClick={action.run(() => api.del(`${base}/promotions/${p.id}`))}>
+          <DataTable
+            rows={data.promotions}
+            rowKey={p => p.id}
+            rowClass={p => (editing?.id === p.id ? 'editing' : undefined)}
+            empty="Brak promocji."
+            columns={[
+              {key: 'title', label: 'Tytuł', value: p => p.title, render: p => <strong>{p.title}</strong>},
+              {key: 'body', label: 'Treść', value: p => p.body},
+              {
+                key: 'badge',
+                label: 'Etykieta',
+                value: p => p.badge ?? '',
+                render: p => p.badge && <span className="badge">{p.badge}</span>,
+              },
+              {key: 'from', label: 'Od', value: p => new Date(p.validFrom), render: p => date(p.validFrom)},
+              {key: 'to', label: 'Do', value: p => new Date(p.validTo), render: p => date(p.validTo)},
+              {
+                key: 'actions',
+                label: '',
+                plain: true,
+                num: true,
+                value: () => null,
+                render: p => (
+                  <span className="actions">
+                    <button type="button" className="ghost small" onClick={() => edit(p)}>
+                      Edytuj
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost small"
+                      onClick={action.run(async () => {
+                        await api.del(`${base}/promotions/${p.id}`);
+                        if (editing?.id === p.id) {
+                          startNew();
+                        }
+                      })}>
                       Usuń
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                ),
+              },
+            ]}
+          />
         )}
       </Card>
-      <form onSubmit={add}>
-        <Card title="Nowa promocja">
+      <form onSubmit={save}>
+        <Card title={editing ? 'Edycja promocji' : 'Nowa promocja'}>
+          <Field label="Tytuł" required wide {...form.field('title')} />
           <div className="grid">
-            <Field label="Tytuł" required {...form.field('title')} />
-            <Field label="Etykieta" hint="krótko, np. x2 (do 12 znaków)" {...form.field('badge')} />
+            <Field label="Etykieta" {...form.field('badge')} />
             <Field label="Od" type="date" required {...form.field('validFrom')} />
             <Field label="Do" type="date" required {...form.field('validTo')} />
           </div>
-          <Field label="Treść" required multiline {...form.field('body')} />
+          <Field label="Treść" multiline {...form.field('body')} />
           <FormNote error={form.error} />
-          <button type="submit">Dodaj promocję</button>
+          <div className="row">
+            <button type="submit">{editing ? 'Zapisz zmiany' : 'Dodaj promocję'}</button>
+            {editing && (
+              <button type="button" className="ghost" onClick={startNew}>
+                Anuluj
+              </button>
+            )}
+          </div>
         </Card>
       </form>
-    </>
-  );
-}
-
-// ---- the messages to the customers
-
-type Campaign = {id: string; title: string; body: string; recipients: number; sentAt: string};
-
-export function Campaigns() {
-  const {api} = usePanel();
-  const base = useBusiness();
-  const {data, error, reload} = useLoad(() => api.get<{campaigns: Campaign[]}>(`${base}/campaigns`), [api, base]);
-  const form = useForm({title: '', body: ''});
-  const send = form.submit(async v => {
-    await api.post(`${base}/campaigns`, v);
-    form.setValues({title: '', body: ''});
-    await reload();
-  });
-  return (
-    <>
-      <form onSubmit={send}>
-        <Card title="Nowa wiadomość">
-          <p className="muted">Trafi do skrzynki w aplikacji klientów, którzy zgodzili się na marketing.</p>
-          <Field label="Tytuł" required {...form.field('title')} />
-          <Field label="Treść" required multiline {...form.field('body')} />
-          <FormNote error={form.error} />
-          <button type="submit">Wyślij</button>
-        </Card>
-      </form>
-      <Card title="Wysłane">
-        {!data ? (
-          <Loading error={error} />
-        ) : data.campaigns.length === 0 ? (
-          <p className="muted">Nic jeszcze nie wysłano.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Tytuł</th>
-                <th>Treść</th>
-                <th className="num">Odbiorców</th>
-                <th>Wysłano</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.campaigns.map(c => (
-                <tr key={c.id}>
-                  <td>{c.title}</td>
-                  <td>{c.body}</td>
-                  <td className="num">{c.recipients}</td>
-                  <td>{dateTime(c.sentAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
     </>
   );
 }
@@ -267,35 +266,30 @@ export function Staff() {
         <FormNote error={action.error} />
         {!data ? (
           <Loading error={error} />
-        ) : data.staff.length === 0 ? (
-          <p className="muted">Nikt jeszcze nie ma dostępu do tej firmy.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>E-mail</th>
-                <th>Imię</th>
-                <th>Rola</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {data.staff.map(p => (
-                <tr key={p.id}>
-                  <td>{p.email}</td>
-                  <td>{p.name}</td>
-                  <td>{ROLE_NAMES[p.role]}</td>
-                  <td className="num">
-                    {p.id !== session.user.id && (
-                      <button type="button" className="ghost small" onClick={action.run(() => api.del(`${base}/staff/${p.id}`))}>
-                        Usuń
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={data.staff}
+            rowKey={p => p.id}
+            empty="Nikt jeszcze nie ma dostępu do tej firmy."
+            columns={[
+              {key: 'email', label: 'E-mail', value: p => p.email},
+              {key: 'name', label: 'Imię', value: p => p.name},
+              {key: 'role', label: 'Rola', value: p => ROLE_NAMES[p.role]},
+              {
+                key: 'actions',
+                label: '',
+                plain: true,
+                num: true,
+                value: () => null,
+                render: p =>
+                  p.id !== session.user.id && (
+                    <button type="button" className="ghost small" onClick={action.run(() => api.del(`${base}/staff/${p.id}`))}>
+                      Usuń
+                    </button>
+                  ),
+              },
+            ]}
+          />
         )}
       </Card>
       <form onSubmit={add}>
@@ -303,12 +297,12 @@ export function Staff() {
           <div className="grid">
             <Field label="E-mail" type="email" required {...form.field('email')} />
             <Field label="Imię" required {...form.field('name')} />
-            <Field label="Hasło" type="password" required hint="co najmniej 8 znaków" {...form.field('password')} />
+            <Field label="Hasło" type="password" required {...form.field('password')} />
             <div className="field">
               <label htmlFor="staff-role">Rola</label>
               <select id="staff-role" value={form.values.role} onChange={e => form.field('role').onChange(e.target.value)}>
-                <option value="staff">pracownik - klienci i anulowanie pieczątek</option>
-                <option value="owner">właściciel - wszystko w tej firmie</option>
+                <option value="staff">pracownik</option>
+                <option value="owner">właściciel</option>
               </select>
             </div>
           </div>

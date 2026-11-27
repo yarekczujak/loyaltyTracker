@@ -53,17 +53,42 @@ type FieldProps = {
   min?: number;
   max?: number;
   pattern?: string;
+  /** the whole width of the form, a bigger font - the main field (a title) */
+  wide?: boolean;
 };
 
-export function Field({label, value, onChange, type = 'text', required, multiline, hint, ...rest}: FieldProps) {
+export function Field({label, value, onChange, type = 'text', required, multiline, hint, wide, ...rest}: FieldProps) {
   const id = useId();
+  // a password: the eye on the right shows it
+  const [shown, setShown] = useState(false);
+  const input = (
+    <input
+      id={id}
+      type={type === 'password' && shown ? 'text' : type}
+      value={value}
+      required={required}
+      onChange={e => onChange(e.target.value)}
+      {...rest}
+    />
+  );
   return (
-    <div className="field">
+    <div className={wide ? 'field wide' : 'field'}>
       <label htmlFor={id}>{label}</label>
       {multiline ? (
         <textarea id={id} value={value} required={required} onChange={e => onChange(e.target.value)} rows={3} />
+      ) : type === 'password' ? (
+        <div className="password">
+          {input}
+          <button
+            type="button"
+            className="eye"
+            aria-label={shown ? 'Ukryj hasło' : 'Pokaż hasło'}
+            onClick={() => setShown(s => !s)}>
+            <EyeIcon crossed={shown} />
+          </button>
+        </div>
       ) : (
-        <input id={id} type={type} value={value} required={required} onChange={e => onChange(e.target.value)} {...rest} />
+        input
       )}
       {hint && <small>{hint}</small>}
     </div>
@@ -102,3 +127,57 @@ export function Loading({error}: {error?: string | null}) {
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('pl-PL', {dateStyle: 'short', timeStyle: 'short'});
 export const date = (iso: string) => new Date(iso).toLocaleDateString('pl-PL');
+
+/** the panel's own "are you sure" - over the page; Esc or a click beside it: no */
+export function ConfirmDialog({
+  question,
+  confirm,
+  onConfirm,
+  onCancel,
+}: {
+  question: string;
+  confirm: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const titleId = useId();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  return (
+    <div className="overlay" onClick={onCancel}>
+      <div
+        className="card dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={e => e.stopPropagation()}>
+        <h2 id={titleId}>{question}</h2>
+        <div className="row end">
+          <button type="button" className="ghost" onClick={onCancel} autoFocus>
+            Anuluj
+          </button>
+          <button type="button" className="danger" onClick={onConfirm}>
+            {confirm}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EyeIcon({crossed}: {crossed: boolean}) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="3" />
+      {crossed && <path d="M4 4l16 16" strokeLinecap="round" />}
+    </svg>
+  );
+}

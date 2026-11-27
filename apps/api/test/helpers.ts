@@ -55,11 +55,11 @@ export const TROLL = {
     },
   },
   program: {id: 'troll-kebab-stamps', stampsRequired: 10, rewardName: 'mały lawasz'},
-  tills: [{id: 'lokal-1', label: 'Dębe Wielkie, ul. Skrzyneckiego 2'}],
+  tills: [{id: 'lokal-1', label: 'Dębe Wielkie, ul. Skrzyneckiego 2', secret: 'K7QX2'}],
   owner: {email: 'wlasciciel@trollkebab.pl', name: 'Właściciel', password: 'tajne-haslo-1'},
 };
 
-export const TILL_QR = 'LT1:TILL:troll-kebab:lokal-1';
+export const TILL_QR = 'LT1:TILL:troll-kebab:lokal-1:K7QX2';
 
 export type Api = {
   app: FastifyInstance;

@@ -24,6 +24,8 @@ export type LoyaltyView = {
   pending: number;
   /** the business's images on the server, by place (their addresses); undefined: no card from the server yet */
   assets?: Partial<Record<string, string>>;
+  /** the tills whose codes work (a removed one's does not); undefined: not known yet - the server decides */
+  tills?: string[];
 };
 
 /** the card as the API gives it (GET /app/businesses/:id/card) */
@@ -33,6 +35,7 @@ type Card = {
   state: LoyaltyState;
   promotions: Promotion[];
   assets?: Partial<Record<string, string>>;
+  tills?: string[];
 };
 
 /** an action of the customer, kept on the phone till the server has it */
@@ -66,6 +69,8 @@ export interface LoyaltyService {
   setMarketingConsent(value: boolean): Promise<LoyaltyView>;
   /** a new account on the next sync (the development "start over") */
   reset(): Promise<LoyaltyView>;
+  /** is it a working till code (not one of a removed till, not an old one)? null: no answer (no internet) */
+  checkCode(code: string): Promise<boolean | null>;
 }
 
 const KEY = 'loyalty:remote:v1';
@@ -134,6 +139,7 @@ export function createLoyaltyService({
       promotions: card?.promotions ?? [],
       pending: queue.length,
       assets: card ? (card.assets ?? {}) : undefined,
+      tills: card?.tills,
     };
   }
 
@@ -248,6 +254,18 @@ export function createLoyaltyService({
       saved = {token: null, card: null, queue: []};
       await persist();
       return view();
+    },
+    checkCode: async code => {
+      const s = await data();
+      if (!s.token) {
+        return null;
+      }
+      try {
+        const res = await call('POST', '/app/tills/check', {code});
+        return res.status === 200 ? res.body?.ok === true : null;
+      } catch {
+        return null;
+      }
     },
   };
 }

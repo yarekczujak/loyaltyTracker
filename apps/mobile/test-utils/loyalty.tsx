@@ -16,11 +16,21 @@ import {LoyaltyProvider} from '../src/context/LoyaltyContext';
 import {PROGRAM, PROMOTIONS, TILL, TROLL_KEBAB} from '../src/data/mock';
 import {createLoyaltyService} from '../src/services/loyaltyService';
 
+/** a promotion running all the time: "mały lawasz" - what the card offers */
+export const LAWASZ_PROMOTION = [
+  {id: 'lawasz', businessId: 'troll-kebab', title: 'mały lawasz', body: '', validFrom: '2026-01-01', validTo: '2099-12-31'},
+];
+
 /** the phone's storage with the card the server gave last: `stamps` stamps (and `redeems` rewards taken) */
 export async function seedCard(
   stamps: number,
   redeems = 0,
-  {blocked = false, program = PROGRAM}: {blocked?: boolean; program?: typeof PROGRAM} = {},
+  {
+    blocked = false,
+    program = PROGRAM,
+    promotions = LAWASZ_PROMOTION,
+    tills,
+  }: {blocked?: boolean; program?: typeof PROGRAM; promotions?: typeof PROMOTIONS; tills?: string[]} = {},
 ) {
   const at = '2026-11-26T12:00:00.000Z';
   const event = (type: 'stamp' | 'redeem', i: number) => ({
@@ -46,7 +56,8 @@ export async function seedCard(
           ],
           messages: [],
         },
-        promotions: PROMOTIONS,
+        promotions,
+        ...(tills ? {tills} : {}),
       },
       queue: [],
     }),
@@ -66,7 +77,7 @@ export const testService = (fetch: Fetch = offlineFetch) =>
 export function withLoyalty({children}: {children: React.ReactNode}) {
   const [service] = React.useState(() => testService());
   return (
-    <LoyaltyProvider service={service} devFillTo={null}>
+    <LoyaltyProvider service={service}>
       {children}
     </LoyaltyProvider>
   );

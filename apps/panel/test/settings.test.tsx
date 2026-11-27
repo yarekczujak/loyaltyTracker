@@ -44,7 +44,7 @@ describe('my password', () => {
 describe('the logos', () => {
   test('the four places the app uses; one uploaded shows, removed goes', async () => {
     const user = await login(ADMIN, `${TROLL}/logo`);
-    for (const place of ['Logo na karcie', 'Logo pod skanerem', 'Duży stempel nagrody', 'Pieczątka na karcie']) {
+    for (const place of ['Logo na karcie', 'Logo pod skanerem', 'Duży stempel nagrody', 'Pieczątka na karcie', 'Logo w QR']) {
       expect(await screen.findByRole('heading', {name: place})).toBeInTheDocument();
     }
     await user.upload(screen.getByLabelText('Wgraj: Logo pod skanerem'), trollFile());
@@ -59,7 +59,7 @@ describe('the logos', () => {
     await screen.findByRole('heading', {name: 'Logo na karcie'});
     for (const card of document.querySelectorAll('.logos .card')) {
       const parts = [...card.children].map(el => el.className || el.tagName.toLowerCase());
-      expect(parts.slice(0, 3)).toEqual(['header', 'logo-preview', 'muted hint']);
+      expect(parts.slice(0, 2)).toEqual(['header', 'logo-preview']);
     }
   });
 
@@ -70,6 +70,13 @@ describe('the logos', () => {
 });
 
 describe("the till's QR code", () => {
+  test('"Brak logo" on the list - chosen when there is no logo', async () => {
+    await login(ADMIN, `${TROLL}/kasy`);
+    const select = await screen.findByLabelText('Logo w kodzie QR');
+    expect(select).toHaveValue('none');
+    expect(screen.getByRole('option', {name: 'Brak logo'})).toBeInTheDocument();
+  });
+
   test('from the server, with the logo chosen in the middle', async () => {
     const user = await login(ADMIN, `${TROLL}/logo`);
     await user.upload(await screen.findByLabelText('Wgraj: Logo pod skanerem'), trollFile());
@@ -86,4 +93,14 @@ describe("the till's QR code", () => {
 test('without a session the password page is the login', async () => {
   renderPanel('/haslo');
   expect(await screen.findByRole('heading', {name: 'Logowanie'})).toBeInTheDocument();
+});
+
+test('a password field: the eye on its right shows the password, and hides it again', async () => {
+  const user = renderPanel();
+  const password = await screen.findByLabelText('Hasło');
+  expect(password).toHaveAttribute('type', 'password');
+  await user.click(screen.getByRole('button', {name: 'Pokaż hasło'}));
+  expect(password).toHaveAttribute('type', 'text');
+  await user.click(screen.getByRole('button', {name: 'Ukryj hasło'}));
+  expect(password).toHaveAttribute('type', 'password');
 });

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="LOYALTY 4 LIFE">
+  <!-- a rubber stamp: two rings, LOYALTY along the top, 4 in the middle, LIFE along the bottom; the ink a bit rough -->
+  <defs>
+    <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+      <feComponentTransfer in="noise" result="speckle">
+        <feFuncA type="discrete" tableValues="1 1 1 1 1 0.15 1 1"/>
+      </feComponentTransfer>
+      <feComposite in="rough" in2="speckle" operator="in"/>
+    </filter>
+    <path id="top" d="M 38 100 A 62 62 0 0 1 162 100"/>
+    <path id="bottom" d="M 30 100 A 70 70 0 0 0 170 100"/>
+  </defs>
+  <g filter="url(#ink)" fill="#477bc2" stroke="#477bc2" transform="rotate(-8 100 100)">
+    <circle cx="100" cy="100" r="92" fill="none" stroke-width="7"/>
+    <circle cx="100" cy="100" r="80" fill="none" stroke-width="2.5"/>
+    <circle cx="100" cy="100" r="42" fill="none" stroke-width="2.5"/>
+    <text font-family="Impact, 'Arial Black', 'Helvetica Neue', sans-serif" font-size="27" font-weight="900"
+          letter-spacing="3" text-anchor="middle" stroke="none">
+      <textPath href="#top" startOffset="50%">LOYALTY</textPath>
+    </text>
+    <text font-family="Impact, 'Arial Black', 'Helvetica Neue', sans-serif" font-size="27" font-weight="900"
+          letter-spacing="5" text-anchor="middle" stroke="none">
+      <textPath href="#bottom" startOffset="50%">LIFE</textPath>
+    </text>
+    <text x="100" y="124" font-family="Impact, 'Arial Black', 'Helvetica Neue', sans-serif" font-size="66"
+          font-weight="900" text-anchor="middle" stroke="none">4</text>
+    <circle cx="34" cy="100" r="4" stroke="none"/>
+    <circle cx="166" cy="100" r="4" stroke="none"/>
+  </g>
+</svg>

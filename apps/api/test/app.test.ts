@@ -176,12 +176,12 @@ describe('scanning the till code', () => {
     await createBusiness(api.db, {
       business: {...TROLL.business, id: 'inny-kebab', name: 'Inny Kebab'},
       program: {id: 'inny-stamps', stampsRequired: 5, rewardName: 'cola'},
-      tills: [{id: 'lokal-1', label: 'Gdzieś'}],
+      tills: [{id: 'lokal-1', label: 'Gdzieś', secret: 'INNY2'}],
       owner: {email: 'inny@example.com', name: 'Inny', password: 'tajne-haslo-2'},
     });
     const {token} = await newCustomer(api);
     await stamps(api, token, 2);
-    await scan(api, token, 'LT1:TILL:inny-kebab:lokal-1');
+    await scan(api, token, 'LT1:TILL:inny-kebab:lokal-1:INNY2');
     assert.equal((await card(api, token)).state.events.length, 2);
     const other = await card(api, token, 'inny-kebab');
     assert.equal(other.state.events.length, 1);
@@ -190,7 +190,7 @@ describe('scanning the till code', () => {
 });
 
 describe('taking the reward', () => {
-  const redeem = (token: string, code = 'LT1:TILL:troll-kebab:lokal-1') =>
+  const redeem = (token: string, code = 'LT1:TILL:troll-kebab:lokal-1:K7QX2') =>
     api.call('POST', '/app/redeems', {token, body: {code}});
 
   test('on a full card: the stamps go for it, the card is empty again', async () => {
@@ -271,5 +271,19 @@ describe('the marketing consent', () => {
     const {token} = await newCustomer(api);
     const res = await api.call('PUT', '/app/businesses/troll-kebab/consent', {token, body: {marketingConsent: 'nie'}});
     assert.equal(res.status, 400);
+  });
+});
+
+describe('is the code a working till code', () => {
+  test('asked before the scan: yes for the till code, no for an old one or another', async () => {
+    const {token} = await newCustomer(api);
+    const check = async (code: string) => (await api.call('POST', '/app/tills/check', {token, body: {code}})).body;
+    assert.deepEqual(await check('LT1:TILL:troll-kebab:lokal-1:K7QX2'), {ok: true});
+    assert.deepEqual(await check('LT1:TILL:troll-kebab:lokal-1:AAAAA'), {ok: false});
+    assert.deepEqual(await check('LT1:TILL:troll-kebab:lokal-1'), {ok: false});
+    assert.deepEqual(await check('LT1:TILL:troll-kebab:lokal-9'), {ok: false});
+    assert.deepEqual(await check('cokolwiek'), {ok: false});
+    // nothing is saved by asking
+    assert.deepEqual((await card(api, token)).state.events, []);
   });
 });

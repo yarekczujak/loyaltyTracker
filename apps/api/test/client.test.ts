@@ -182,6 +182,17 @@ describe('a scan', () => {
   });
 });
 
+describe('is the code a working till code', () => {
+  test('asked at once: yes, no - without the internet: not known (null)', async () => {
+    const s = service();
+    await s.sync();
+    assert.equal(await s.checkCode(TILL_QR), true);
+    assert.equal(await s.checkCode('LT1:TILL:troll-kebab:lokal-1'), false);
+    online = false;
+    assert.equal(await s.checkCode(TILL_QR), null);
+  });
+});
+
 describe('the rest goes through the queue too', () => {
   test('a message read, the marketing consent', async () => {
     const s = service();

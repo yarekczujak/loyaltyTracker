@@ -6,8 +6,10 @@ import QRCode from 'qrcode';
 import type {Db} from './db.ts';
 import {fail} from './errors.ts';
 
-/** the places in the customer app a business's image goes */
-export const ASSET_KINDS = ['logo', 'scan', 'stamp', 'stamp-small'] as const;
+/** the places a business's image goes: in the customer app, and 'qr' - in the till's QR code only */
+export const ASSET_KINDS = ['logo', 'scan', 'stamp', 'stamp-small', 'qr'] as const;
+/** the ones the app shows */
+export const APP_ASSET_KINDS: readonly string[] = ['logo', 'scan', 'stamp', 'stamp-small'];
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
 export const isAssetKind = (kind: string): kind is AssetKind => (ASSET_KINDS as readonly string[]).includes(kind);

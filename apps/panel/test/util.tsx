@@ -35,7 +35,7 @@ export async function customerWithStamps(stamps: number) {
     await fetch(`${base}/app/scans`, {
       method: 'POST',
       headers: {'content-type': 'application/json', authorization: `Bearer ${token}`},
-      body: JSON.stringify({code: 'LT1:TILL:troll-kebab:lokal-1'}),
+      body: JSON.stringify({code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}),
     });
   }
   if (stamps === 0) {

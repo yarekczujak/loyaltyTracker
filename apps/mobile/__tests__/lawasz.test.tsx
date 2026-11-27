@@ -9,14 +9,17 @@ const render = (url: string) => renderApp(url);
 
 beforeEach(() => AsyncStorage.clear());
 
+/** the running promotion: its title is what the full card offers */
+const LAWASZ = [{id: 'p1', businessId: 'troll-kebab', title: 'mały lawasz', body: '', validFrom: '2026-01-01', validTo: '2099-12-31'}];
+
 test('a full card offers the small lavash', async () => {
-  await seedCard(10);
+  await seedCard(10, 0, {promotions: LAWASZ});
   await render('/');
   expect(await screen.findByText('Karta pełna! Zeskanuj kod przy kasie i odbierz mały lawasz.')).toBeOnTheScreen();
 });
 
 test('the 10th stamp: no text under the frame, the card then offers the small lavash', async () => {
-  await seedCard(9);
+  await seedCard(9, 0, {promotions: LAWASZ});
   await render('/scan');
   await scanTill();
   expect(screen.queryByText(/Karta pełna|Pieczątka/)).toBeNull();

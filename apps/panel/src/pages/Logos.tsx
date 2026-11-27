@@ -6,10 +6,11 @@ import {usePanel} from '../context.ts';
 import {Card, FormNote, Loading, useLoad} from '../ui.tsx';
 
 export const ASSET_PLACES = [
-  {kind: 'logo', name: 'Logo na karcie', hint: 'na ekranie karty, pod pieczątkami; dotknięcie otwiera skaner'},
-  {kind: 'scan', name: 'Logo pod skanerem', hint: 'pod ramką aparatu; najlepiej PNG z przezroczystym tłem'},
-  {kind: 'stamp', name: 'Duży stempel nagrody', hint: 'spada na kartę po odebraniu nagrody; PNG z przezroczystym tłem'},
-  {kind: 'stamp-small', name: 'Pieczątka na karcie', hint: 'w każdym polu z pieczątką; PNG z przezroczystym tłem'},
+  {kind: 'logo', name: 'Logo na karcie'},
+  {kind: 'scan', name: 'Logo pod skanerem'},
+  {kind: 'stamp', name: 'Duży stempel nagrody'},
+  {kind: 'stamp-small', name: 'Pieczątka na karcie'},
+  {kind: 'qr', name: 'Logo w QR'},
 ] as const;
 
 export type Assets = {assets: Partial<Record<string, string>>; qrLogo: string};
@@ -58,10 +59,8 @@ function LogoSlot({
   return (
     <Card title={place.name}>
       <div className="logo-preview">
-        {url ? <img src={api.url(url)} alt={place.name} /> : <span className="muted">brak - aplikacja pokazuje swoje</span>}
+        {url && <img src={api.url(url)} alt={place.name} />}
       </div>
-      {/* takes the space left: the buttons at the bottom, the cards of a row equal */}
-      <p className="muted hint">{place.hint}</p>
       <FormNote error={error} />
       <div className="row">
         <label htmlFor={id} className="button">

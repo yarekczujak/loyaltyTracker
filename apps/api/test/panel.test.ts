@@ -177,7 +177,7 @@ describe('voiding a stamp', () => {
   test('a reward cannot be voided', async () => {
     const c = await newCustomer(api);
     await stamps(api, c.token, 10);
-    await api.call('POST', '/app/redeems', {token: c.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1'}});
+    await api.call('POST', '/app/redeems', {token: c.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}});
     const history = (await api.call('GET', `${B}/customers/${c.code}`, {token: owner})).body;
     const res = await api.call('POST', `${B}/events/${history.events[0].id}/void`, {token: owner});
     assert.equal(res.status, 409);
@@ -218,7 +218,7 @@ describe('blocking a customer', () => {
     const c = await newCustomer(api);
     await stamps(api, c.token, 10);
     await api.call('POST', `${B}/customers/${c.code}/block`, {token: owner});
-    const res = await api.call('POST', '/app/redeems', {token: c.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1'}});
+    const res = await api.call('POST', '/app/redeems', {token: c.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}});
     assert.equal(res.status, 403);
   });
 
@@ -267,16 +267,24 @@ describe('tills', () => {
   test('the list with the QR code to print', async () => {
     const res = await api.call('GET', `${B}/tills`, {token: owner});
     assert.deepEqual(res.body.tills, [
-      {id: 'lokal-1', label: 'Dębe Wielkie, ul. Skrzyneckiego 2', qr: 'LT1:TILL:troll-kebab:lokal-1'},
+      {id: 'lokal-1', label: 'Dębe Wielkie, ul. Skrzyneckiego 2', qr: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'},
     ]);
   });
 
-  test('a new till: its code gives stamps', async () => {
+  test('a new till: its code with a random part of 5 characters - it gives stamps, without it nothing', async () => {
     const res = await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-2', label: 'Warszawa'}});
     assert.equal(res.status, 201);
-    assert.equal(res.body.till.qr, 'LT1:TILL:troll-kebab:lokal-2');
+    assert.match(res.body.till.qr, /^LT1:TILL:troll-kebab:lokal-2:[A-Z2-9]{5}$/);
     const c = await newCustomer(api);
-    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-2')).status, 201);
+    assert.equal((await scan(api, c.token, res.body.till.qr)).status, 201);
+    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-2')).status, 404);
+    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-2:AAAAA')).status, 404);
+  });
+
+  test('a code without the random part (the ones printed before) works no more', async () => {
+    const c = await newCustomer(api);
+    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-1')).status, 404);
+    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-1:K7QX2')).status, 201);
   });
 
   test('the id is unique and fits in the code', async () => {
@@ -291,6 +299,66 @@ describe('tills', () => {
     const staff = await staffLogin();
     const res = await api.call('POST', `${B}/tills`, {token: staff, body: {id: 'lokal-2', label: 'x'}});
     assert.equal(res.status, 403);
+  });
+
+  test('removed: gone from the list, its code gives no stamp and no reward any more', async () => {
+    const c = await newCustomer(api);
+    await stamps(api, c.token, 10);
+    assert.equal((await api.call('DELETE', `${B}/tills/lokal-1`, {token: owner})).status, 204);
+    assert.deepEqual((await api.call('GET', `${B}/tills`, {token: owner})).body.tills, []);
+    const scanRes = await scan(api, c.token);
+    assert.equal(scanRes.status, 404);
+    assert.deepEqual(scanRes.body, {error: 'unknown-till'});
+    const redeem = await api.call('POST', '/app/redeems', {token: c.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}});
+    assert.equal(redeem.status, 404);
+    const qr = await api.app.inject({url: `${B}/tills/lokal-1/qr.png`, headers: {authorization: `Bearer ${owner}`}});
+    assert.equal(qr.statusCode, 404);
+  });
+
+  test('removed: the history keeps the stamps given at it', async () => {
+    const c = await newCustomer(api);
+    await stamps(api, c.token, 2);
+    await api.call('DELETE', `${B}/tills/lokal-1`, {token: owner});
+    const history = (await api.call('GET', `${B}/customers/${c.code}`, {token: owner})).body;
+    assert.equal(history.progress.filled, 2);
+    assert.equal(history.events[0].tillId, 'lokal-1');
+  });
+
+  test('removed: a new till with the same id can be added - a new code; the old ones work no more', async () => {
+    const old = (await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-3', label: 'x'}})).body.till.qr;
+    await api.call('DELETE', `${B}/tills/lokal-3`, {token: owner});
+    const renewed = (await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-3', label: 'y'}})).body.till.qr;
+    assert.notEqual(renewed, old);
+    const c = await newCustomer(api);
+    assert.equal((await scan(api, c.token, old)).status, 404);
+    assert.equal((await scan(api, c.token, renewed)).status, 201);
+
+    await api.call('DELETE', `${B}/tills/lokal-1`, {token: owner});
+    const res = await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-1', label: 'Nowy lokal'}});
+    assert.equal(res.status, 201);
+    // the code printed before is old now too
+    assert.equal((await scan(api, c.token, 'LT1:TILL:troll-kebab:lokal-1:K7QX2')).status, 404);
+    assert.deepEqual(
+      (await api.call('GET', `${B}/tills`, {token: owner})).body.tills.map((t: {label: string}) => t.label),
+      ['y', 'Nowy lokal'],
+    );
+    assert.equal((await scan(api, c.token, res.body.till.qr)).status, 201);
+    // a till that is there: still refused
+    const again = await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-1', label: 'x'}});
+    assert.equal(again.status, 409);
+  });
+
+  test('the app gets the tills whose codes work', async () => {
+    await api.call('POST', `${B}/tills`, {token: owner, body: {id: 'lokal-2', label: 'Warszawa'}});
+    await api.call('DELETE', `${B}/tills/lokal-1`, {token: owner});
+    const c = await newCustomer(api);
+    assert.deepEqual((await card(api, c.token)).tills, ['lokal-2']);
+  });
+
+  test('removing: a till that is not there - 404; the staff - 403', async () => {
+    assert.equal((await api.call('DELETE', `${B}/tills/lokal-9`, {token: owner})).status, 404);
+    const staff = await staffLogin();
+    assert.equal((await api.call('DELETE', `${B}/tills/lokal-1`, {token: staff})).status, 403);
   });
 });
 
@@ -318,7 +386,7 @@ describe('promotions', () => {
   test('the customers see only the ones running now; the panel - all', async () => {
     await api.call('POST', `${B}/promotions`, {token: owner, body: promo({title: 'teraz'})});
     await api.call('POST', `${B}/promotions`, {token: owner, body: promo({title: 'minęła', validFrom: day(-10), validTo: day(-2)})});
-    await api.call('POST', `${B}/promotions`, {token: owner, body: promo({title: 'będzie', validFrom: day(2), validTo: day(5)})});
+    await api.call('POST', `${B}/promotions`, {token: owner, body: promo({title: 'będzie', validFrom: day(11), validTo: day(15)})});
     const c = await newCustomer(api);
     assert.deepEqual(
       (await card(api, c.token)).promotions.map((p: {title: string}) => p.title),
@@ -335,6 +403,55 @@ describe('promotions', () => {
     assert.equal((await api.call('DELETE', `${B}/promotions/${id}`, {token: owner})).status, 204);
     assert.deepEqual((await api.call('GET', `${B}/promotions`, {token: owner})).body.promotions, []);
     assert.equal((await api.call('DELETE', `${B}/promotions/${id}`, {token: owner})).status, 404);
+  });
+
+  test('one at a time: a promotion whose dates meet another one is refused', async () => {
+    await api.call('POST', `${B}/promotions`, {token: owner, body: promo({validFrom: day(0), validTo: day(10)})});
+    for (const [from, to] of [
+      [-5, 0],
+      [10, 20],
+      [3, 4],
+      [-5, 20],
+    ]) {
+      const res = await api.call('POST', `${B}/promotions`, {
+        token: owner,
+        body: promo({title: 'druga', validFrom: day(from), validTo: day(to)}),
+      });
+      assert.equal(res.status, 409, `${from}..${to}`);
+      assert.deepEqual(res.body, {error: 'promotion-overlap'});
+    }
+    // the day after the end: fine
+    const next = await api.call('POST', `${B}/promotions`, {
+      token: owner,
+      body: promo({title: 'następna', validFrom: day(11), validTo: day(20)}),
+    });
+    assert.equal(next.status, 201);
+  });
+
+  test('changed into the dates of another: refused; its own dates moved: fine', async () => {
+    const first = (await api.call('POST', `${B}/promotions`, {token: owner, body: promo({validFrom: day(0), validTo: day(10)})}))
+      .body.promotion;
+    const second = (
+      await api.call('POST', `${B}/promotions`, {token: owner, body: promo({title: 'druga', validFrom: day(20), validTo: day(30)})})
+    ).body.promotion;
+    const onto = await api.call('PUT', `${B}/promotions/${second.id}`, {
+      token: owner,
+      body: promo({title: 'druga', validFrom: day(5), validTo: day(30)}),
+    });
+    assert.equal(onto.status, 409);
+    const own = await api.call('PUT', `${B}/promotions/${first.id}`, {
+      token: owner,
+      body: promo({title: 'pierwsza, dłużej', validFrom: day(0), validTo: day(15)}),
+    });
+    assert.equal(own.status, 200);
+    assert.equal(own.body.promotion.validTo, day(15));
+  });
+
+  test('the body is not needed - the title is enough', async () => {
+    const {body: _, ...noBody} = promo();
+    const res = await api.call('POST', `${B}/promotions`, {token: owner, body: noBody});
+    assert.equal(res.status, 201);
+    assert.equal(res.body.promotion.body, '');
   });
 
   test('the end is not before the start', async () => {
@@ -461,7 +578,7 @@ describe('the dashboard', () => {
     await stamps(api, a.token, 2);
     const b = await newCustomer(api);
     await stamps(api, b.token, 10);
-    await api.call('POST', '/app/redeems', {token: b.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1'}});
+    await api.call('POST', '/app/redeems', {token: b.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}});
     await stamps(api, b.token, 1);
     const c = await newCustomer(api);
     await stamps(api, c.token, 5);
@@ -525,7 +642,7 @@ describe('the numbers', () => {
   test('customers, stamps given and voided, rewards taken', async () => {
     const a = await newCustomer(api);
     await stamps(api, a.token, 10);
-    await api.call('POST', '/app/redeems', {token: a.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1'}});
+    await api.call('POST', '/app/redeems', {token: a.token, body: {code: 'LT1:TILL:troll-kebab:lokal-1:K7QX2'}});
     const b = await newCustomer(api);
     await stamps(api, b.token, 2);
     const history = (await api.call('GET', `${B}/customers/${b.code}`, {token: owner})).body;

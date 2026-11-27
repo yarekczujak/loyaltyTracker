@@ -32,7 +32,7 @@ export default function ScanScreen() {
   const {width, height} = useWindowDimensions();
   const layout = scanLayout({width, height, bars: insets.top + insets.bottom});
   const [permission, requestPermission] = useCameraPermissions();
-  const {checkScan, addStamp, redeem, program, brandImages, state} = useLoyalty();
+  const {checkScan, addStamp, redeem, program, promoTitle, brandImages, state} = useLoyalty();
   // the camera reports the same code many times a second - one scan at a time
   const busy = useRef(false);
   /** the camera, blurred everywhere but in the scanner frame */
@@ -201,7 +201,7 @@ export default function ScanScreen() {
       {offer && (
         <BrandDialog
           title="Masz pełną kartę!"
-          message={`Wykorzystać ${program.stampsRequired} pieczątek na ${program.rewardName} gratis? Pokaż następny ekran przy kasie.`}
+          message={`Wykorzystać ${program.stampsRequired} pieczątek na ${promoTitle} gratis? Pokaż następny ekran przy kasie.`}
           action={{
             title: 'Wykorzystaj',
             onPress: async () => {

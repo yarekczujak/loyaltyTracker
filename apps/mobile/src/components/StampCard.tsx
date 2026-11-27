@@ -12,14 +12,14 @@ import {StampSlot} from './StampSlot';
  * just before the reward was taken - full, whatever the ledger says now.
  */
 export function StampCard({slot, gap, showFull = false}: {slot: number; gap: number; showFull?: boolean}) {
-  const {program, progress: real, state} = useLoyalty();
+  const {program, progress: real, state, promoTitle} = useLoyalty();
   const progress = showFull ? {...real, filled: program.stampsRequired, full: true} : real;
 
   const status = state.customer.blocked
     ? 'Karta zablokowana – zapytaj obsługę lokalu.'
     : progress.full
-    ? `Karta pełna! Zeskanuj kod przy kasie i odbierz ${program.rewardName}.`
-    : `Zbierz ${program.stampsRequired} ${stampsWord(program.stampsRequired)} i odbierz ${program.rewardName} gratis`;
+    ? `Karta pełna! Zeskanuj kod przy kasie i odbierz ${promoTitle}.`
+    : `Zbierz ${program.stampsRequired} ${stampsWord(program.stampsRequired)} i odbierz ${promoTitle} gratis`;
 
   const rows = Array.from({length: Math.ceil(program.stampsRequired / PER_ROW)}, (_, r) =>
     Array.from({length: PER_ROW}, (__, c) => r * PER_ROW + c).filter(i => i < program.stampsRequired),

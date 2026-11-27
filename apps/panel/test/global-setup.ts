@@ -23,7 +23,7 @@ export default async function setup(project: TestProject) {
   app.post('/__test/reset', async () => {
     await db.exec('truncate businesses, customers, staff_users restart identity cascade');
     await createAdmin(db, ADMIN);
-    await seedTrollKebab(db, OWNER);
+    await seedTrollKebab(db, OWNER, {tillSecret: 'K7QX2'});
     return {ok: true};
   });
   // the customer's visits moved `days` back in time

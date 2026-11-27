@@ -77,3 +77,6 @@ export const WELCOME_MESSAGE: Omit<InboxMessage, 'id' | 'sentAt' | 'read'> = {
   title: 'Witaj w Troll Kebab!',
   body: `Przy płaceniu zeskanuj kod przy kasie i odbierz pieczątkę. Zbierz ${PROGRAM.stampsRequired}, a ${PROGRAM.rewardName} jest na nas.`,
 };
+
+/** under the stamps and on the reward screen when no promotion runs */
+export const NO_PROMOTION_TEXT = 'Kebab dla najlepszego klienta :)';

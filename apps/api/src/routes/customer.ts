@@ -35,11 +35,20 @@ type BusinessParams = {Params: {businessId: string}};
 /** the till's QR code: the business and the till it names, or 400 / 404 */
 async function tillOf(db: Pick<Db, 'query'>, data: string) {
   const till = parseTillQr(data) ?? fail(400, 'not-till-code');
+  // an inactive contractor: its codes give nothing
+  const [business] = await db.query<{active: boolean}>('select active from businesses where id = $1', [till.businessId]);
+  if (business && !business.active) {
+    fail(403, 'business-inactive');
+  }
   const found = await findBusiness(db, till.businessId);
-  const [exists] = found
-    ? await db.query('select 1 from tills where business_id = $1 and id = $2', [till.businessId, till.locationId])
+  const [row] = found
+    ? await db.query<{secret: string}>(
+        'select secret from tills where business_id = $1 and id = $2 and removed_at is null',
+        [till.businessId, till.locationId],
+      )
     : [];
-  if (!found || !exists) {
+  // the random part must be the till's own: the code of a removed (and added again) till works no more
+  if (!found || !row || row.secret !== till.secret) {
     fail(404, 'unknown-till');
   }
   return {found, tillId: till.locationId};
@@ -159,6 +168,16 @@ export const customerRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) =>
         return {found, redeemedAt: iso(row.created_at)};
       });
       return reply.code(201).send({redeemedAt, card: await loadCard(db, customer, found)});
+    });
+
+    // is it a working till code? - asked before a scan; nothing saved
+    authed.post<{Body: {code: string}}>('/tills/check', {schema: {body: TILL_CODE_BODY}}, async req => {
+      try {
+        await tillOf(db, req.body.code);
+        return {ok: true};
+      } catch {
+        return {ok: false};
+      }
     });
 
     authed.post<{Params: {messageId: string}}>('/messages/:messageId/read', async req => {

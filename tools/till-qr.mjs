@@ -1,14 +1,13 @@
 // Prints the till's QR code (the one at the till, shown at the payment), with the logo in the middle,
 // as SVG + PNG into tools/out/.
-// Usage: npm run till-qr [-- <businessId> <locationId>]
+// Usage: npm run till-qr -- <businessId> <locationId> <random part> (the panel's Kasy shows the code)
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-import {buildTillQr} from '../packages/shared/src/qr.ts';
-import {tillQrPng, tillQrSvg} from './till-qr-lib.mjs';
+import {tillQrPayload, tillQrPng, tillQrSvg} from './till-qr-lib.mjs';
 
-const [businessId = 'troll-kebab', locationId = 'lokal-1'] = process.argv.slice(2);
-const payload = buildTillQr({businessId, locationId});
+const [businessId, locationId] = process.argv.slice(2);
+const payload = tillQrPayload(process.argv.slice(2));
 const logo = fileURLToPath(new URL('../apps/mobile/assets/android-icon-foreground.png', import.meta.url));
 const out = new URL('./out/', import.meta.url);
 mkdirSync(out, {recursive: true});

@@ -1,4 +1,6 @@
 import {assetUrls} from './assets.ts';
+import {randomInt} from 'node:crypto';
+
 import {hashPassword} from './auth.ts';
 import {findBusiness} from './card.ts';
 import {UNIQUE_VIOLATION, isPgError, type Db} from './db.ts';
@@ -10,7 +12,11 @@ export type Company = {
   legalName: string;
   /** NIP, digits only */
   taxId: string;
-  address: string;
+  /** the address, line 1: the street and number */
+  street: string;
+  /** line 2: the postal code and the city */
+  postalCode: string;
+  city: string;
   contactName: string;
   contactEmail: string;
   contactPhone: string;
@@ -20,7 +26,9 @@ export type Company = {
 export const EMPTY_COMPANY: Company = {
   legalName: '',
   taxId: '',
-  address: '',
+  street: '',
+  postalCode: '',
+  city: '',
   contactName: '',
   contactEmail: '',
   contactPhone: '',
@@ -52,11 +60,19 @@ export function normalizeTaxId(taxId: string) {
   return digits;
 }
 
+/** no 0/O, 1/I/L - as the customer numbers */
+const SECRET_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/** a till's random part of its QR code: 5 characters */
+export const newTillSecret = () =>
+  Array.from({length: 5}, () => SECRET_ALPHABET[randomInt(SECRET_ALPHABET.length)]).join('');
+
 export type NewBusiness = {
   business: Omit<Business, 'colors'> & {colors?: BrandColors};
   company?: Partial<Company>;
   program: {id: string; stampsRequired: number; rewardName: string};
-  tills: {id: string; label: string}[];
+  /** secret: the random part of the till's code - drawn when not given */
+  tills: {id: string; label: string; secret?: string}[];
   owner?: {email: string; name: string; password: string};
 };
 
@@ -65,9 +81,9 @@ export async function insertBusiness(tx: Db, {business, company = {}, program, t
   const c = {...EMPTY_COMPANY, ...company, taxId: normalizeTaxId(company.taxId ?? '')};
   try {
     await tx.query(
-      `insert into businesses (id, name, tagline, colors, legal_name, tax_id, address, contact_name, contact_email,
-                               contact_phone, notes)
-       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11)`,
+      `insert into businesses (id, name, tagline, colors, legal_name, tax_id, street, postal_code, city, contact_name,
+                               contact_email, contact_phone, notes)
+       values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         business.id,
         business.name,
@@ -75,7 +91,9 @@ export async function insertBusiness(tx: Db, {business, company = {}, program, t
         JSON.stringify(business.colors ?? DEFAULT_COLORS),
         c.legalName,
         c.taxId,
-        c.address,
+        c.street,
+        c.postalCode,
+        c.city,
         c.contactName,
         c.contactEmail,
         c.contactPhone,
@@ -93,7 +111,12 @@ export async function insertBusiness(tx: Db, {business, company = {}, program, t
     [program.id, business.id, program.stampsRequired, program.rewardName],
   );
   for (const till of tills) {
-    await tx.query('insert into tills (business_id, id, label) values ($1, $2, $3)', [business.id, till.id, till.label]);
+    await tx.query('insert into tills (business_id, id, label, secret) values ($1, $2, $3, $4)', [
+      business.id,
+      till.id,
+      till.label,
+      till.secret ?? newTillSecret(),
+    ]);
   }
   if (owner) {
     try {
@@ -127,14 +150,15 @@ export async function businessStats(db: Pick<Db, 'query'>, businessId: string, p
 }
 
 /** a contractor as the admin sees it: the business, the company data, the program, the owners, the numbers */
-export async function businessDetail(db: Pick<Db, 'query'>, businessId: string) {
-  const found = await findBusiness(db, businessId);
+export async function businessDetail(db: Pick<Db, 'query'>, businessId: string, {removed = false} = {}) {
+  const found = await findBusiness(db, businessId, {removed});
   if (!found) {
     return null;
   }
-  const [company] = await db.query<Company>(
-    `select legal_name as "legalName", tax_id as "taxId", address, contact_name as "contactName",
-            contact_email as "contactEmail", contact_phone as "contactPhone", notes
+  const [{active, ...company}] = await db.query<Company & {active: boolean}>(
+    `select legal_name as "legalName", tax_id as "taxId", street, postal_code as "postalCode", city,
+            contact_name as "contactName",
+            contact_email as "contactEmail", contact_phone as "contactPhone", notes, active
        from businesses where id = $1`,
     [businessId],
   );
@@ -145,6 +169,7 @@ export async function businessDetail(db: Pick<Db, 'query'>, businessId: string) 
   );
   return {
     ...found.business,
+    active,
     company,
     program: found.program,
     owners,

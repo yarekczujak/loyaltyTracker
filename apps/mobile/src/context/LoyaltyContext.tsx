@@ -1,7 +1,6 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
 import {AppState} from 'react-native';
 import {
-  buildTillQr,
   cardProgress,
   parseTillQr,
   scanOutcome,
@@ -11,13 +10,15 @@ import {
   type ScanOutcome,
 } from '@loyalty/shared';
 
-import {DEV_FILL_TO} from '../config';
-import {TILL, TROLL_KEBAB} from '../data/mock';
+import {NO_PROMOTION_TEXT, TROLL_KEBAB} from '../data/mock';
 import type {AssetCache, BrandImages} from '../services/assetCache';
 import {appAssetCache, appLoyaltyService} from '../services/appService';
 import type {LoyaltyService, LoyaltyState, LoyaltyView} from '../services/loyaltyService';
 
 export type ScanCheck = ScanOutcome | {kind: 'not-till-code'} | {kind: 'other-business'} | {kind: 'blocked'};
+
+/** the stamps for the reward: 10, fixed - not the program's number */
+export const STAMPS_REQUIRED = 10;
 
 /** while the queue waits for the internet, it is sent again this often */
 const RETRY_MS = 30_000;
@@ -30,6 +31,8 @@ type Value = {
   progress: CardProgress;
   /** the ones valid today, the soonest to end first */
   promotions: Promotion[];
+  /** under the stamps and on the reward screen: the running promotion's title (one at a time), or a word of thanks */
+  promoTitle: string;
   /** the business's images on the phone (from the server); a place without one: the app's own */
   brandImages: BrandImages;
   /** a reward was just taken - the card shows the big stamp, then clears this */
@@ -56,14 +59,11 @@ export function LoyaltyProvider({
   children,
   service = appLoyaltyService,
   images = appAssetCache,
-  devFillTo = DEV_FILL_TO,
 }: {
   children: ReactNode;
   service?: LoyaltyService;
   /** the business's images kept on the phone */
   images?: AssetCache;
-  /** development: the card is topped up to this many stamps (scans of the mock till code); null: off */
-  devFillTo?: number | null;
 }) {
   const [view, setView] = useState<LoyaltyView | null>(null);
   const [pendingStamp, setPendingStamp] = useState(false);
@@ -88,32 +88,14 @@ export function LoyaltyProvider({
     service.sync().then(show, () => {});
   }, [service, show]);
 
-  /** development: scans of the mock till code up to devFillTo stamps (a full card is left as it is) */
-  const topUp = useCallback(
-    async (v: LoyaltyView) => {
-      let next = v;
-      // a blocked customer gets no stamps - the server would refuse them
-      while (devFillTo != null && !next.state.customer.blocked) {
-        const progress = cardProgress(next.program, next.state.events);
-        if (progress.full || progress.filled >= devFillTo) {
-          break;
-        }
-        next = await service.scan(buildTillQr(TILL));
-      }
-      return next;
-    },
-    [service, devFillTo],
-  );
-
   useEffect(() => {
     service
       .load()
-      .then(topUp)
       .then(v => {
         show(v);
         sync();
       });
-  }, [service, topUp, show, sync]);
+  }, [service, show, sync]);
 
   // back in the app: maybe the internet is back too
   useEffect(() => {
@@ -147,15 +129,18 @@ export function LoyaltyProvider({
     if (!view || !brandImages) {
       return null;
     }
-    const {program, state} = view;
+    const program = {...view.program, stampsRequired: STAMPS_REQUIRED};
+    const {state} = view;
     const d = today();
+    const promotions = view.promotions
+      .filter(p => p.validFrom <= d && p.validTo >= d)
+      .sort((a, b) => a.validTo.localeCompare(b.validTo));
     return {
       program,
       state,
       progress: cardProgress(program, state.events),
-      promotions: view.promotions
-        .filter(p => p.validFrom <= d && p.validTo >= d)
-        .sort((a, b) => a.validTo.localeCompare(b.validTo)),
+      promotions,
+      promoTitle: promotions[0]?.title ?? NO_PROMOTION_TEXT,
       brandImages,
       pendingStamp,
       clearPendingStamp: () => setPendingStamp(false),
@@ -176,15 +161,26 @@ export function LoyaltyProvider({
           show(fresh);
         }
         const now = fresh ?? view;
+        // a till removed in the panel: its code works no more
+        if (now.tills && !now.tills.includes(till.locationId)) {
+          return {kind: 'not-till-code'};
+        }
+        // an old code of a till (added again, or printed before): the server knows - without the internet: it decides later
+        const working = await Promise.race([
+          service.checkCode(data),
+          new Promise<null>(resolve => setTimeout(() => resolve(null), STATUS_WAIT_MS)),
+        ]);
+        if (working === false) {
+          return {kind: 'not-till-code'};
+        }
         if (now.state.customer.blocked) {
           return {kind: 'blocked'};
         }
-        return scanOutcome(now.program, now.state.events);
+        return scanOutcome({...now.program, stampsRequired: STAMPS_REQUIRED}, now.state.events);
       },
       addStamp: code => apply(service.scan(code)),
       redeem: async code => {
-        // development: the card is never empty - filled up again right away (the stamp still lands on it first)
-        show(await topUp(await service.redeem(code)));
+        show(await service.redeem(code));
         setPendingStamp(true);
         sync();
       },
@@ -195,7 +191,7 @@ export function LoyaltyProvider({
         show(await service.sync());
       },
     };
-  }, [view, brandImages, service, apply, show, sync, topUp, pendingStamp]);
+  }, [view, brandImages, service, apply, show, sync, pendingStamp]);
 
   // the first read of the phone's storage takes a moment - nothing to show before it
   if (!value) {

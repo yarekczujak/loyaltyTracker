@@ -12,7 +12,7 @@ test('the migrations run once - a second run changes nothing', async () => {
   const applied = await db.query<{name: string}>('select name from schema_migrations');
   assert.deepEqual(
     applied.map(r => r.name),
-    ['001_init.sql', '002_admin.sql', '003_assets.sql'],
+    ['001_init.sql', '002_admin.sql', '003_assets.sql', '004_till_removed.sql', '005_till_qr_codes.sql', '006_till_secret.sql', '007_qr_logo_place.sql', '008_business_active.sql', '009_address_lines.sql', '010_qr_logo_none.sql', '011_business_soft_delete.sql'],
   );
 });
 
@@ -38,11 +38,9 @@ test('the seed puts Troll Kebab in: its program, its till and its owner', async 
     rewardName: 'mały lawasz',
   });
   const tills = (await app.inject({url: '/panel/businesses/troll-kebab/tills', headers})).json().tills;
-  // the code already printed for the till (npm run till-qr) keeps working
-  assert.deepEqual(
-    tills.map((t: {qr: string}) => t.qr),
-    ['LT1:TILL:troll-kebab:lokal-1'],
-  );
+  // its code with a random part of 5 characters
+  assert.equal(tills.length, 1);
+  assert.match(tills[0].qr, /^LT1:TILL:troll-kebab:lokal-1:[A-Z2-9]{5}$/);
 
   const customer = (await app.inject({method: 'POST', url: '/app/customers'})).json();
   const card = (

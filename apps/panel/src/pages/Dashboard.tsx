@@ -1,6 +1,7 @@
 import {Link, useParams} from 'react-router';
 
 import {usePanel} from '../context.ts';
+import {DataTable} from '../table.tsx';
 import {Card, Loading, date, useLoad} from '../ui.tsx';
 
 type Row = {code: string; stamps: number; redeems: number; lastVisit: string; daysAway: number};
@@ -29,60 +30,42 @@ export function Dashboard() {
   return (
     <div className="dashboard">
       <Card title="Najbardziej aktywni pożeracze kebabów">
-        {data.active.length === 0 ? (
-          <p className="muted">{NOBODY}</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th className="num">#</th>
-                <th>Klient</th>
-                <th className="num">Pieczątki</th>
-                <th className="num">Nagrody</th>
-                <th>Ostatnia wizyta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.active.map((r, i) => (
-                <tr key={r.code}>
-                  <td className="num rank">{i + 1}</td>
-                  <td>{customer(r.code)}</td>
-                  <td className="num">{r.stamps}</td>
-                  <td className="num">{r.redeems}</td>
-                  <td>{date(r.lastVisit)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          rows={data.active.map((r, i) => ({...r, rank: i + 1}))}
+          rowKey={r => r.code}
+          empty={NOBODY}
+          filterable={false}
+          columns={[
+            {key: 'rank', label: '#', value: r => r.rank, num: true, render: r => <span className="rank">{r.rank}</span>},
+            {key: 'code', label: 'Klient', value: r => r.code, render: r => customer(r.code)},
+            {key: 'stamps', label: 'Pieczątki', value: r => r.stamps, num: true},
+            {key: 'redeems', label: 'Nagrody', value: r => r.redeems, num: true},
+            {key: 'last', label: 'Ostatnia wizyta', value: r => new Date(r.lastVisit), render: r => date(r.lastVisit)},
+          ]}
+        />
       </Card>
       <Card title="Najdłużej nieobecni">
-        {data.away.length === 0 ? (
-          <p className="muted">{NOBODY}</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Klient</th>
-                <th>Ostatnia wizyta</th>
-                <th className="num">Od ostatniej wyżerki</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.away.map(r => (
-                <tr key={r.code}>
-                  <td>{customer(r.code)}</td>
-                  <td>{date(r.lastVisit)}</td>
-                  <td className="num">
-                    <span className={r.daysAway >= 30 ? 'badge danger' : r.daysAway >= 14 ? 'badge' : undefined}>
-                      {daysText(r.daysAway)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          rows={data.away}
+          rowKey={r => r.code}
+          empty={NOBODY}
+          filterable={false}
+          columns={[
+            {key: 'code', label: 'Klient', value: r => r.code, render: r => customer(r.code)},
+            {key: 'last', label: 'Ostatnia wizyta', value: r => new Date(r.lastVisit), render: r => date(r.lastVisit)},
+            {
+              key: 'days',
+              label: 'Od ostatniej wyżerki',
+              value: r => r.daysAway,
+              num: true,
+              render: r => (
+                <span className={r.daysAway >= 30 ? 'badge danger' : r.daysAway >= 14 ? 'badge' : undefined}>
+                  {daysText(r.daysAway)}
+                </span>
+              ),
+            },
+          ]}
+        />
       </Card>
     </div>
   );

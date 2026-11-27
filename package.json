@@ -11,7 +11,7 @@
     "test": "npm --workspace mobile test && npm --workspace @loyalty/shared test && npm --workspace @loyalty/api test && npm --workspace @loyalty/panel test && npm run test:tools",
     "test:tools": "node --test 'tools/test/*.test.mjs'",
     "till-qr": "node tools/till-qr.mjs",
-    "brand-assets": "node tools/fill-troll-holes.mjs && node tools/trim-troll.mjs && node tools/make-stamp.mjs && node tools/make-card-stamp.mjs && node tools/till-qr.mjs"
+    "brand-assets": "node tools/fill-troll-holes.mjs && node tools/trim-troll.mjs && node tools/make-stamp.mjs && node tools/make-card-stamp.mjs"
   },
   "overrides": {
     "react": "19.3.0",

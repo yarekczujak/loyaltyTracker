@@ -7,17 +7,22 @@
  */
 const PREFIX = 'LT1:TILL';
 
-export type TillCode = {businessId: string; locationId: string};
+/**
+ * `secret`: the till's random part (5 characters), new each time a till is added - the code of a removed till
+ * works no more. The first printed code has none.
+ */
+export type TillCode = {businessId: string; locationId: string; secret?: string};
 
-export function buildTillQr({businessId, locationId}: TillCode) {
-  return `${PREFIX}:${businessId}:${locationId}`;
+export function buildTillQr({businessId, locationId, secret}: TillCode) {
+  return [PREFIX, businessId, locationId, ...(secret ? [secret] : [])].join(':');
 }
 
 /** null: not a till code of this system (a random QR, a URL, ...) */
 export function parseTillQr(data: string): TillCode | null {
   const parts = data.trim().split(':');
-  if (parts.length !== 4 || `${parts[0]}:${parts[1]}` !== PREFIX || !parts[2] || !parts[3]) {
+  if ((parts.length !== 4 && parts.length !== 5) || `${parts[0]}:${parts[1]}` !== PREFIX || parts.slice(2).some(p => !p)) {
     return null;
   }
-  return {businessId: parts[2], locationId: parts[3]};
+  const [, , businessId, locationId, secret] = parts;
+  return secret ? {businessId, locationId, secret} : {businessId, locationId};
 }

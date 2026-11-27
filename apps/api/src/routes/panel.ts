@@ -13,7 +13,7 @@ import {
   type PromotionRow,
 } from '../card.ts';
 import {ASSET_KINDS, assetUrls, isAssetKind, loadAsset, saveAsset, tillQrPng} from '../assets.ts';
-import {businessStats} from '../business.ts';
+import {businessStats, newTillSecret} from '../business.ts';
 import {UNIQUE_VIOLATION, isPgError, type Db} from '../db.ts';
 import {fail, uuidOr404} from '../errors.ts';
 import {adminRoutes} from './admin.ts';
@@ -44,12 +44,12 @@ const normalizeCode = (code: string) => code.replace(/[^0-9a-z]/gi, '').toUpperC
 async function businessesOf(db: Db, user: {id: string; isAdmin: boolean}) {
   if (user.isAdmin) {
     return db.query<{id: string; name: string; role: Role}>(
-      "select id, name, 'admin' as role from businesses order by name",
+      "select id, name, 'admin' as role from businesses where is_deleted = 'N' order by name",
     );
   }
   return db.query<{id: string; name: string; role: Role}>(
     `select b.id, b.name, s.role from business_staff s join businesses b on b.id = s.business_id
-      where s.user_id = $1 order by b.name`,
+      where s.user_id = $1 and b.active and b.is_deleted = 'N' order by b.name`,
     [user.id],
   );
 }
@@ -67,6 +67,11 @@ export const panelRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
       if (!(await verifyPassword(req.body.password, user?.password_hash))) {
         fail(401, 'bad-credentials');
       }
+      // no active business (its contractor set inactive): no panel
+      const businesses = await businessesOf(db, user);
+      if (!user.isAdmin && businesses.length === 0) {
+        fail(403, 'no-access');
+      }
       const token = newToken();
       await db.query(
         `insert into staff_sessions (token_hash, user_id, expires_at)
@@ -76,7 +81,7 @@ export const panelRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
       return {
         token,
         user: {id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin},
-        businesses: await businessesOf(db, user),
+        businesses,
       };
     },
   );
@@ -142,10 +147,11 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
   app.addHook('preHandler', async (req: Req) => {
     const [row] = req.staff.isAdmin
       ? [{role: 'admin' as const}]
-      : await db.query<{role: Role}>('select role from business_staff where business_id = $1 and user_id = $2', [
-          req.params.businessId,
-          req.staff.id,
-        ]);
+      : await db.query<{role: Role}>(
+          `select s.role from business_staff s join businesses b on b.id = s.business_id
+            where s.business_id = $1 and s.user_id = $2 and b.active`,
+          [req.params.businessId, req.staff.id],
+        );
     const found = row && (await findBusiness(db, req.params.businessId));
     if (!found) {
       fail(403, 'forbidden');
@@ -324,15 +330,19 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
 
   // ---- the images, in the places the app uses them; one of them in the till's QR code
 
+  // an image upload: whatever the header says (a browser may send image/webp, or none) - the bytes decide (imageType)
   app.addContentTypeParser(
-    ['image/png', 'image/jpeg'],
+    /^(image\/[\w.+-]+|application\/octet-stream)$/,
     {parseAs: 'buffer', bodyLimit: 3 * 1024 * 1024},
     (req, body, done) => done(null, body),
   );
 
   const assetsOf = async (businessId: string) => {
     const [row] = await db.query<{qr_logo: string}>('select qr_logo from businesses where id = $1', [businessId]);
-    return {assets: await assetUrls(db, businessId), qrLogo: row.qr_logo};
+    const assets = await assetUrls(db, businessId);
+    // no image in the chosen place (no logos at all): the code without a logo - "Brak logo"
+    const qrLogo = row.qr_logo !== 'none' && assets[row.qr_logo as keyof typeof assets] ? row.qr_logo : 'none';
+    return {assets, qrLogo};
   };
 
   app.get('/assets', async req => assetsOf(ctx(req).business.id));
@@ -356,7 +366,7 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
 
   app.put<{Body: {kind: string}}>(
     '/qr-logo',
-    {preHandler: ownerOnly, schema: {body: object({kind: {type: 'string', enum: [...ASSET_KINDS]}})}},
+    {preHandler: ownerOnly, schema: {body: object({kind: {type: 'string', enum: ['none', ...ASSET_KINDS]}})}},
     async req => {
       await db.query('update businesses set qr_logo = $2 where id = $1', [ctx(req).business.id, req.body.kind]);
       return assetsOf(ctx(req).business.id);
@@ -366,13 +376,33 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
   // the till's code to print, with the chosen logo in the middle (if there is one)
   app.get<{Params: {tillId: string}}>('/tills/:tillId/qr.png', async (req, reply) => {
     const businessId = ctx(req).business.id;
-    const [till] = await db.query('select 1 from tills where business_id = $1 and id = $2', [businessId, req.params.tillId]);
-    if (!till) {
+    const [row] = await db.query<{secret: string}>(
+      'select secret from tills where business_id = $1 and id = $2 and removed_at is null',
+      [businessId, req.params.tillId],
+    );
+    if (!row) {
       fail(404, 'unknown-till');
     }
+    const code = buildTillQr({businessId, locationId: req.params.tillId, secret: row.secret});
     const {qrLogo} = await assetsOf(businessId);
     const logo = await loadAsset(db, businessId, qrLogo);
-    const png = await tillQrPng(buildTillQr({businessId, locationId: req.params.tillId}), logo?.data ?? null);
+    // the code and the logo it was drawn with: a new code (the till added again) or another logo - drawn again
+    const logoKey = `${code}|${logo ? `${qrLogo}:${logo.sha256}` : 'none'}`;
+    // kept: drawn again only when the logo in it changed
+    const [kept] = await db.query<{logo_key: string; png: Buffer | Uint8Array}>(
+      'select logo_key, png from till_qr_codes where business_id = $1 and till_id = $2',
+      [businessId, req.params.tillId],
+    );
+    let png: Buffer | null = kept?.logo_key === logoKey ? Buffer.from(kept.png) : null;
+    if (!png) {
+      png = await tillQrPng(code, logo?.data ?? null);
+      await db.query(
+        `insert into till_qr_codes (business_id, till_id, logo_key, png) values ($1, $2, $3, $4)
+         on conflict (business_id, till_id) do update
+           set logo_key = excluded.logo_key, png = excluded.png, created_at = now()`,
+        [businessId, req.params.tillId, logoKey, png],
+      );
+    }
     return reply.header('content-type', 'image/png').header('cache-control', 'no-store').send(png);
   });
 
@@ -399,16 +429,16 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
 
   // ---- tills
 
-  const till = (businessId: string, r: {id: string; label: string}) => ({
+  const till = (businessId: string, r: {id: string; label: string; secret: string}) => ({
     id: r.id,
     label: r.label,
-    qr: buildTillQr({businessId, locationId: r.id}),
+    qr: buildTillQr({businessId, locationId: r.id, secret: r.secret}),
   });
 
   app.get('/tills', async req => {
     const businessId = ctx(req).business.id;
-    const rows = await db.query<{id: string; label: string}>(
-      'select id, label from tills where business_id = $1 order by created_at, id',
+    const rows = await db.query<{id: string; label: string; secret: string}>(
+      'select id, label, secret from tills where business_id = $1 and removed_at is null order by created_at, id',
       [businessId],
     );
     return {tills: rows.map(r => till(businessId, r))};
@@ -423,45 +453,68 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
     },
     async (req, reply) => {
       const businessId = ctx(req).business.id;
-      try {
-        await db.query('insert into tills (business_id, id, label) values ($1, $2, $3)', [
-          businessId,
-          req.body.id,
-          req.body.label,
-        ]);
-      } catch (e) {
-        if (isPgError(e, UNIQUE_VIOLATION)) {
-          fail(409, 'till-exists');
-        }
-        throw e;
+      // a removed till's id may be used again (its code is the same - it works again)
+      const secret = newTillSecret();
+      const added = await db.query(
+        `insert into tills (business_id, id, label, secret) values ($1, $2, $3, $4)
+         on conflict (business_id, id) do update
+           set label = excluded.label, secret = excluded.secret, removed_at = null, created_at = now()
+           where tills.removed_at is not null
+         returning 1`,
+        [businessId, req.body.id, req.body.label, secret],
+      );
+      if (!added.length) {
+        fail(409, 'till-exists');
       }
-      return reply.code(201).send({till: till(businessId, req.body)});
+      return reply.code(201).send({till: till(businessId, {...req.body, secret})});
     },
   );
 
+  // removed: its QR code works no more (the scans check it); the history keeps the stamps given at it
+  app.delete<{Params: {tillId: string}}>('/tills/:tillId', {preHandler: ownerOnly}, async (req, reply) => {
+    const removed = await db.query(
+      'update tills set removed_at = now() where business_id = $1 and id = $2 and removed_at is null returning 1',
+      [ctx(req).business.id, req.params.tillId],
+    );
+    if (!removed.length) {
+      fail(404, 'unknown-till');
+    }
+    return reply.code(204).send();
+  });
+
   // ---- promotions
 
-  type PromotionBody = {title: string; body: string; badge?: string; validFrom: string; validTo: string};
+  type PromotionBody = {title: string; body?: string; badge?: string; validFrom: string; validTo: string};
   const promotionSchema = {
     preHandler: ownerOnly,
     schema: {
       body: object(
         {
           title: str(100),
-          body: str(1000),
+          // not needed: the app shows the title
+          body: str(1000, 0),
           badge: str(12),
           validFrom: {type: 'string', format: 'date'},
           validTo: {type: 'string', format: 'date'},
         },
-        ['title', 'body', 'validFrom', 'validTo'],
+        ['title', 'validFrom', 'validTo'],
       ),
     },
   };
-  const checkDates = (p: PromotionBody) => {
+  /** the dates right, and no other promotion of the business in them - one at a time (the app shows the one) */
+  const checkDates = async (businessId: string, p: PromotionBody, id: string | null = null) => {
     if (p.validTo < p.validFrom) {
       fail(400, 'invalid-dates');
     }
-    return [p.title, p.body, p.badge ?? null, p.validFrom, p.validTo];
+    const [other] = await db.query(
+      `select 1 from promotions
+        where business_id = $1 and ($2::uuid is null or id <> $2::uuid) and valid_from <= $4::date and valid_to >= $3::date`,
+      [businessId, id, p.validFrom, p.validTo],
+    );
+    if (other) {
+      fail(409, 'promotion-overlap');
+    }
+    return [p.title, p.body ?? '', p.badge ?? null, p.validFrom, p.validTo];
   };
 
   app.get('/promotions', async req => {
@@ -473,7 +526,7 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
   });
 
   app.post<{Body: PromotionBody}>('/promotions', promotionSchema, async (req, reply) => {
-    const values = checkDates(req.body);
+    const values = await checkDates(ctx(req).business.id, req.body);
     const [row] = await db.query<PromotionRow>(
       `insert into promotions (business_id, title, body, badge, valid_from, valid_to)
        values ($1, $2, $3, $4, $5, $6) returning ${PROMOTION_COLUMNS}`,
@@ -487,7 +540,7 @@ const businessRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
     promotionSchema,
     async req => {
       const id = uuidOr404(req.params.promotionId, 'unknown-promotion');
-      const values = checkDates(req.body);
+      const values = await checkDates(ctx(req).business.id, req.body, id);
       const [row] = await db.query<PromotionRow>(
         `update promotions set title = $3, body = $4, badge = $5, valid_from = $6, valid_to = $7
           where id = $1 and business_id = $2 returning ${PROMOTION_COLUMNS}`,

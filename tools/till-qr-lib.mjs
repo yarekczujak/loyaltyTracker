@@ -4,6 +4,7 @@
 import QRCode from 'qrcode';
 import {Jimp} from 'jimp';
 
+import {buildTillQr} from '../packages/shared/src/qr.ts';
 import {trimToContent} from './image.mjs';
 
 const DARK = '#1E1510';
@@ -52,4 +53,12 @@ export async function tillQrSvg(payload, logoPath) {
     `<rect x="${at - pad}" y="${at - pad}" width="${logoSide + pad * 2}" height="${logoSide + pad * 2}" fill="${LIGHT}"/>` +
     `<image x="${at}" y="${at}" width="${logoSide}" height="${logoSide}" href="data:image/png;base64,${logo}"/>`;
   return svg.replace('</svg>', `${field}</svg>`);
+}
+
+/** the till's code from the command line: <business> <till> <random part> - the panel's Kasy shows all three */
+export function tillQrPayload([businessId, locationId, secret]) {
+  if (!businessId || !locationId || !secret) {
+    throw new Error('Give the business, the till and its random part, e.g.: npm run till-qr -- troll-kebab l-1 5JQPX');
+  }
+  return buildTillQr({businessId, locationId, secret});
 }

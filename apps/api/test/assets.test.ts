@@ -84,11 +84,29 @@ describe('the logos of a business', () => {
     assert.equal((await api.app.inject({url: '/app/businesses/troll-kebab/assets/stamp'})).statusCode, 404);
   });
 
+  test('one more: "Logo w QR" - for the till code only, the app does not get it', async () => {
+    assert.equal((await upload('qr', TROLL_PNG)).status, 200);
+    assert.equal((await api.call('PUT', `${B}/qr-logo`, {token: owner, body: {kind: 'qr'}})).status, 200);
+    const res = await api.app.inject({url: `${B}/tills/lokal-1/qr.png`, headers: {authorization: `Bearer ${owner}`}});
+    assert.equal(await readQr(res.rawPayload), 'LT1:TILL:troll-kebab:lokal-1:K7QX2');
+    const {token} = await newCustomer(api);
+    assert.deepEqual(Object.keys((await card(api, token)).assets), []);
+  });
+
   test('PNG or JPEG only - checked by the bytes, not by the header', async () => {
     const res = await upload('logo', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/png');
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, {error: 'not-an-image'});
     assert.equal((await upload('logo', TROLL_PNG, 'text/plain')).status, 415);
+  });
+
+  test('the header does not decide - the bytes do: a PNG sent as webp or with no type is taken', async () => {
+    assert.equal((await upload('logo', TROLL_PNG, 'image/webp')).status, 200);
+    assert.equal((await upload('scan', TROLL_PNG, 'application/octet-stream')).status, 200);
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
+    const res = await upload('stamp', webp, 'image/webp');
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, {error: 'not-an-image'});
   });
 
   test('the owner and the admin change them, the staff does not', async () => {
@@ -111,7 +129,7 @@ describe("the till's QR code", () => {
     const res = await qr();
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['content-type'], 'image/png');
-    assert.equal(await readQr(res.rawPayload), 'LT1:TILL:troll-kebab:lokal-1');
+    assert.equal(await readQr(res.rawPayload), 'LT1:TILL:troll-kebab:lokal-1:K7QX2');
   });
 
   test('with the logo in the middle - and still read', async () => {
@@ -119,7 +137,7 @@ describe("the till's QR code", () => {
     await upload('scan', TROLL_PNG);
     const res = await qr();
     assert.notDeepEqual(res.rawPayload, plain);
-    assert.equal(await readQr(res.rawPayload), 'LT1:TILL:troll-kebab:lokal-1');
+    assert.equal(await readQr(res.rawPayload), 'LT1:TILL:troll-kebab:lokal-1:K7QX2');
     // the middle is not the plain code's any more
     const middle = async (png: Buffer) => {
       const img = await Jimp.read(png);
@@ -137,8 +155,52 @@ describe("the till's QR code", () => {
     assert.equal(res.status, 200);
     const withLogo = (await qr()).rawPayload;
     assert.notDeepEqual(withLogo, withScan);
-    assert.equal(await readQr(withLogo), 'LT1:TILL:troll-kebab:lokal-1');
+    assert.equal(await readQr(withLogo), 'LT1:TILL:troll-kebab:lokal-1:K7QX2');
     assert.equal((await api.call('PUT', `${B}/qr-logo`, {token: owner, body: {kind: 'tlo'}})).status, 400);
+  });
+
+  test('kept: drawn once, the same file given again - not drawn on each visit', async () => {
+    await upload('scan', TROLL_PNG);
+    const first = await qr();
+    const kept = await api.db.query<{created_at: Date}>('select created_at from till_qr_codes');
+    assert.equal(kept.length, 1);
+    const again = await qr();
+    assert.deepEqual(again.rawPayload, first.rawPayload);
+    const still = await api.db.query<{created_at: Date}>('select created_at from till_qr_codes');
+    assert.deepEqual(still, kept);
+  });
+
+  test('the logo changed: drawn again with the new one, kept, given to download', async () => {
+    await upload('scan', TROLL_PNG);
+    const before = (await qr()).rawPayload;
+    // a new image in the place of the code's logo
+    await upload('scan', LOGO_JPEG, 'image/jpeg');
+    const after = (await qr()).rawPayload;
+    assert.notDeepEqual(after, before);
+    assert.equal(await readQr(after), 'LT1:TILL:troll-kebab:lokal-1:K7QX2');
+    // another place chosen for the code's logo
+    await upload('logo', TROLL_PNG);
+    await api.call('PUT', `${B}/qr-logo`, {token: owner, body: {kind: 'logo'}});
+    const chosen = (await qr()).rawPayload;
+    assert.notDeepEqual(chosen, after);
+    assert.equal((await api.db.query('select 1 from till_qr_codes')).length, 1);
+  });
+
+  test('"Brak logo": chosen - the code without a logo, though there are logos', async () => {
+    const plain = (await qr()).rawPayload;
+    await upload('scan', TROLL_PNG);
+    const res = await api.call('PUT', `${B}/qr-logo`, {token: owner, body: {kind: 'none'}});
+    assert.equal(res.status, 200);
+    assert.equal(res.body.qrLogo, 'none');
+    assert.deepEqual((await qr()).rawPayload, plain);
+  });
+
+  test('no image in the chosen place (no logos at all): "Brak logo"', async () => {
+    assert.equal((await api.call('GET', `${B}/assets`, {token: owner})).body.qrLogo, 'none');
+    await upload('scan', TROLL_PNG);
+    assert.equal((await api.call('GET', `${B}/assets`, {token: owner})).body.qrLogo, 'scan');
+    await api.call('DELETE', `${B}/assets/scan`, {token: owner});
+    assert.equal((await api.call('GET', `${B}/assets`, {token: owner})).body.qrLogo, 'none');
   });
 
   test('a till that does not exist: 404; the staff may print it too', async () => {

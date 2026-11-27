@@ -49,6 +49,14 @@ test('the longest away: the days since the last feast, the longest first', async
   expect(rows[2]).toContain('dziś');
 });
 
+test('no filter in the dashboard - the sorting stays', async () => {
+  await customerWithStamps(2);
+  await login(ADMIN, `${TROLL}/dashboard`);
+  await screen.findByRole('heading', {name: 'Najbardziej aktywni pożeracze kebabów'});
+  await screen.findAllByRole('button', {name: 'Klient'});
+  expect(screen.queryByLabelText('Filtruj')).toBeNull();
+});
+
 test('a number leads to the customer', async () => {
   const a = await customerWithStamps(3);
   const user = await login(ADMIN, `${TROLL}/dashboard`);

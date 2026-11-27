@@ -22,7 +22,9 @@ const COMPANY = {
   properties: {
     legalName: str(200, 0),
     taxId: str(20, 0),
-    address: str(300, 0),
+    street: str(200, 0),
+    postalCode: str(10, 0),
+    city: str(100, 0),
     contactName: str(100, 0),
     contactEmail: str(200, 0),
     contactPhone: str(40, 0),
@@ -37,12 +39,18 @@ type NewContractor = {
   tagline?: string;
   colors?: BrandColors;
   company?: Partial<Company>;
-  program: {stampsRequired: number; rewardName: string};
+  program?: {stampsRequired: number; rewardName: string};
   till: {id: string; label: string};
   owner?: {email: string; name: string; password: string};
 };
 
-type ContractorChange = {name?: string; tagline?: string; colors?: BrandColors; company?: Partial<Company>};
+type ContractorChange = {
+  name?: string;
+  tagline?: string;
+  colors?: BrandColors;
+  company?: Partial<Company>;
+  active?: boolean;
+};
 
 /** the admin of the whole system: the contractors (the businesses) - in each of them all the owner can, too */
 export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
@@ -55,7 +63,7 @@ export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
   const detailOr404 = async (id: string) => (await businessDetail(db, id)) ?? fail(404, 'unknown-business');
 
   app.get('/businesses', async () => {
-    const ids = await db.query<{id: string}>('select id from businesses order by name');
+    const ids = await db.query<{id: string}>("select id from businesses where is_deleted = 'N' order by name");
     return {businesses: await Promise.all(ids.map(({id}) => detailOr404(id)))};
   });
 
@@ -69,7 +77,7 @@ export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
       schema: {
         body: {
           type: 'object',
-          required: ['id', 'name', 'program', 'till'],
+          required: ['id', 'name', 'till'],
           additionalProperties: false,
           properties: {
             id: SLUG,
@@ -98,7 +106,8 @@ export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
         insertBusiness(tx, {
           business: {id: b.id, name: b.name, tagline: b.tagline ?? '', colors: b.colors},
           company: b.company,
-          program: {id: `${b.id}-stamps`, ...b.program},
+          // not given: 10 stamps, as the app has them
+          program: {id: `${b.id}-stamps`, ...(b.program ?? {stampsRequired: 10, rewardName: ''})},
           tills: [b.till],
           owner: b.owner,
         }),
@@ -114,18 +123,19 @@ export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
         body: {
           type: 'object',
           additionalProperties: false,
-          properties: {name: str(100), tagline: str(100, 0), colors: COLORS, company: COMPANY},
+          properties: {name: str(100), tagline: str(100, 0), colors: COLORS, company: COMPANY, active: {type: 'boolean'}},
         },
       },
     },
     async req => {
       const current = await detailOr404(req.params.businessId);
-      const {name = current.name, tagline = current.tagline, colors = current.colors} = req.body;
+      const {name = current.name, tagline = current.tagline, colors = current.colors, active = current.active} = req.body;
       const c = {...current.company, ...req.body.company};
       c.taxId = normalizeTaxId(c.taxId);
       await db.query(
         `update businesses set name = $2, tagline = $3, colors = $4::jsonb, legal_name = $5, tax_id = $6,
-                address = $7, contact_name = $8, contact_email = $9, contact_phone = $10, notes = $11
+                street = $7, postal_code = $8, city = $9, contact_name = $10, contact_email = $11, contact_phone = $12,
+                notes = $13, active = $14
           where id = $1`,
         [
           current.id,
@@ -134,14 +144,47 @@ export const adminRoutes: FastifyPluginAsync<{db: Db}> = async (app, {db}) => {
           JSON.stringify(colors),
           c.legalName,
           c.taxId,
-          c.address,
+          c.street,
+          c.postalCode,
+          c.city,
           c.contactName,
           c.contactEmail,
           c.contactPhone,
           c.notes,
+          active,
         ],
       );
       return {business: await detailOr404(current.id)};
     },
   );
+
+  // removed softly: is_deleted = 'Y' - its data stays in the database, it is gone for the panel, the app, the scans
+  app.delete<{Params: {businessId: string}}>('/businesses/:businessId', async (req, reply) => {
+    const removed = await db.query(
+      "update businesses set is_deleted = 'Y' where id = $1 and is_deleted = 'N' returning 1",
+      [req.params.businessId],
+    );
+    if (!removed.length) {
+      fail(404, 'unknown-business');
+    }
+    return reply.code(204).send();
+  });
+
+  // the removed ones (is_deleted = 'Y'): to bring back
+  // the same data as the list of contractors
+  app.get('/businesses/deleted', async () => {
+    const ids = await db.query<{id: string}>("select id from businesses where is_deleted = 'Y' order by name");
+    return {businesses: await Promise.all(ids.map(({id}) => businessDetail(db, id, {removed: true})))};
+  });
+
+  app.post<{Params: {businessId: string}}>('/businesses/:businessId/undelete', async req => {
+    const back = await db.query(
+      "update businesses set is_deleted = 'N' where id = $1 and is_deleted = 'Y' returning 1",
+      [req.params.businessId],
+    );
+    if (!back.length) {
+      fail(404, 'unknown-business');
+    }
+    return {business: await detailOr404(req.params.businessId)};
+  });
 };

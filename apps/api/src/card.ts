@@ -1,6 +1,6 @@
 import type {Business, InboxMessage, LoyaltyProgram, Promotion, StampEvent} from './shared.ts';
 
-import {assetUrls} from './assets.ts';
+import {APP_ASSET_KINDS, assetUrls} from './assets.ts';
 import type {Db} from './db.ts';
 import {fail} from './errors.ts';
 
@@ -13,7 +13,12 @@ export type BusinessWithProgram = {business: Business; program: LoyaltyProgram};
 
 export const iso = (d: Date | string) => new Date(d).toISOString();
 
-export async function findBusiness(db: Query, businessId: string): Promise<BusinessWithProgram | null> {
+/** `removed`: a removed one (is_deleted = 'Y') too - for the admin's list of the removed */
+export async function findBusiness(
+  db: Query,
+  businessId: string,
+  {removed = false}: {removed?: boolean} = {},
+): Promise<BusinessWithProgram | null> {
   const [row] = await db.query<{
     id: string;
     name: string;
@@ -25,8 +30,8 @@ export async function findBusiness(db: Query, businessId: string): Promise<Busin
   }>(
     `select b.id, b.name, b.tagline, b.colors, p.id as program_id, p.stamps_required, p.reward_name
        from businesses b join loyalty_programs p on p.business_id = b.id
-      where b.id = $1`,
-    [businessId],
+      where b.id = $1 and (b.is_deleted = 'N' or $2)`,
+    [businessId, removed],
   );
   if (!row) {
     return null;
@@ -180,6 +185,14 @@ export async function loadCard(db: Query, customer: CustomerRef, found: Business
     },
     promotions: promotions.map(toPromotion),
     /** the business's images the app shows, by place: their addresses */
-    assets: await assetUrls(db, business.id),
+    assets: Object.fromEntries(
+      Object.entries(await assetUrls(db, business.id)).filter(([kind]) => APP_ASSET_KINDS.includes(kind)),
+    ),
+    /** the tills whose QR codes work - a removed one's does not */
+    tills: (
+      await db.query<{id: string}>('select id from tills where business_id = $1 and removed_at is null order by id', [
+        business.id,
+      ])
+    ).map(t => t.id),
   };
 }

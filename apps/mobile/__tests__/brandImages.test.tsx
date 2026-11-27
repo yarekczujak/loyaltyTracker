@@ -48,7 +48,7 @@ function appWith(files: Files) {
     const [service] = React.useState(() => testService());
     const [images] = React.useState(() => createAssetCache({baseUrl: 'https://api.test', storage: AsyncStorage, files}));
     return (
-      <LoyaltyProvider service={service} images={images} devFillTo={null}>
+      <LoyaltyProvider service={service} images={images}>
         {children}
       </LoyaltyProvider>
     );

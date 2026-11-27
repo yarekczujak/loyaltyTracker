@@ -83,16 +83,20 @@ code {
   border-bottom: 1px solid rgba(160, 172, 190, 0.25);
 }
 
+.topbar .brand img {
+  display: block;
+  height: 48px;
+  width: 48px;
+}
+
 .topbar .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
   font-size: 1.05rem;
   color: var(--text);
   letter-spacing: -0.01em;
-}
-
-.topbar .brand span {
-  color: var(--blue);
-  font-weight: 500;
 }
 
 .topbar nav {
@@ -112,7 +116,7 @@ code {
 }
 
 main {
-  max-width: 1120px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 32px 28px 64px;
   display: flex;
@@ -380,6 +384,19 @@ form.inline {
   gap: 8px;
 }
 
+/* the field and its button: one height, one line */
+form.inline input,
+form.inline button {
+  box-sizing: border-box;
+  height: 42px;
+}
+
+form.inline button {
+  align-self: flex-end;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 button,
 .button {
   font: inherit;
@@ -426,6 +443,14 @@ button.danger:hover {
   color: var(--red);
 }
 
+button.ok {
+  background: var(--green);
+}
+
+button.ok:hover {
+  background: #4a9578;
+}
+
 button.small {
   padding: 5px 12px;
   font-size: 0.82rem;
@@ -470,6 +495,31 @@ button.small {
   background: #fff;
   border-radius: 10px;
   padding: 6px;
+}
+
+.till {
+  position: relative;
+  padding-right: 44px;
+}
+
+.till button.remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--grey-soft);
+  color: #4b5568;
+  font-size: 1.1rem;
+  line-height: 28px;
+  text-align: center;
+}
+
+.till button.remove:hover {
+  background: var(--red-soft);
+  color: var(--red);
 }
 
 .till figcaption {
@@ -521,11 +571,6 @@ button.small {
   background: repeating-conic-gradient(var(--fill) 0% 25%, #ffffff 0% 50%) 0 0 / 18px 18px;
 }
 
-.logos .hint {
-  flex: 1;
-  font-size: 0.88rem;
-}
-
 .logo-preview img {
   max-width: 90%;
   max-height: 140px;
@@ -562,4 +607,275 @@ button.small {
 .rank {
   color: var(--muted);
   width: 2.5em;
+}
+
+/* ---- the main field (a title): the whole width, bigger */
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.field.wide input {
+  font-size: 1.15rem;
+  font-weight: 600;
+  padding: 12px 14px;
+}
+
+tr.editing td {
+  background: var(--blue-softer);
+}
+
+td.actions {
+  white-space: nowrap;
+}
+
+td.actions button + button {
+  margin-left: 6px;
+}
+
+/* ---- the tables: a header click sorts, the filter above */
+
+.data-table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.data-table .filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 340px;
+}
+
+.data-table .filter label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #4b5568;
+}
+
+.data-table .filter input {
+  flex: 1;
+  padding: 7px 12px;
+}
+
+th button.sort {
+  all: unset;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+
+th button.sort:hover,
+th button.sort.on {
+  color: var(--blue-dark);
+}
+
+th button.sort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---- the dialog over the page */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(28, 31, 38, 0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 380px;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(28, 31, 38, 0.25);
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+/* ---- a contractor's logo by its name */
+
+.with-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.with-logo img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+/* a button with two words: as wide as the wider one, whichever is shown */
+button.toggle {
+  display: inline-grid;
+}
+
+button.toggle > span {
+  grid-area: 1 / 1;
+}
+
+button.toggle .toggle-sizer {
+  visibility: hidden;
+}
+
+/* ---- the address: line 1 the street, line 2 the postal code and the city */
+
+.address {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 620px;
+}
+
+.address-line {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 14px;
+}
+
+/* ---- a password field: the eye on its right, in the middle */
+
+.password {
+  position: relative;
+  display: flex;
+}
+
+.password input {
+  flex: 1;
+  padding-right: 44px;
+}
+
+.password button.eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  align-self: auto;
+}
+
+.password button.eye:hover {
+  background: var(--grey-soft);
+  color: var(--text);
+}
+
+.password button.eye:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/* ---- on a phone */
+
+.data-table {
+  overflow-x: auto;
+}
+
+.dashboard {
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 14px;
+  }
+
+  .topbar nav {
+    display: none;
+  }
+
+  .topbar .who {
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+
+  main {
+    padding: 18px 12px 48px;
+    gap: 16px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .page-head {
+    align-items: flex-start;
+  }
+
+  .stats {
+    flex-wrap: wrap;
+  }
+
+  .stats div {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .till {
+    flex-wrap: wrap;
+  }
+
+  .address-line {
+    grid-template-columns: 110px 1fr;
+  }
+
+  form.inline {
+    flex-wrap: wrap;
+  }
+
+  .data-table .filter {
+    max-width: none;
+  }
+}
+
+h1.with-logo img {
+  width: 72px;
+  height: 72px;
+}
+
+span.actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.login-brand img {
+  width: 84px;
+  height: 84px;
 }

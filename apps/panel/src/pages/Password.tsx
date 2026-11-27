@@ -21,7 +21,7 @@ export function Password() {
         <Card>
           <div className="grid">
             <Field label="Obecne hasło" type="password" required {...form.field('currentPassword')} />
-            <Field label="Nowe hasło" type="password" required hint="co najmniej 8 znaków" {...form.field('newPassword')} />
+            <Field label="Nowe hasło" type="password" required {...form.field('newPassword')} />
             <Field label="Powtórz nowe hasło" type="password" required {...form.field('repeat')} />
           </div>
           <FormNote error={form.error} saved={form.saved} />

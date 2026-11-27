@@ -3,6 +3,7 @@ import {Link, NavLink, Outlet, useParams} from 'react-router';
 
 import {errorMessage} from '../api.ts';
 import {usePanel} from '../context.ts';
+import {DataTable} from '../table.tsx';
 import {Card, Field, FormNote, Loading, dateTime, useLoad} from '../ui.tsx';
 
 type Progress = {filled: number; remaining: number; full: boolean; totalStamps: number; totalRedeems: number};
@@ -36,8 +37,8 @@ export function Business() {
     () => api.get<{customers: number; stamps: number; voided: number; redeems: number}>(`/panel/businesses/${businessId}/stats`),
     [api, businessId],
   );
-  const {data: program} = useLoad(
-    () => api.get<{program: {stampsRequired: number; rewardName: string}}>(`/panel/businesses/${businessId}/program`),
+  const {data: images} = useLoad(
+    () => api.get<{assets: Partial<Record<string, string>>}>(`/panel/businesses/${businessId}/assets`),
     [api, businessId],
   );
   if (!business) {
@@ -53,12 +54,10 @@ export function Business() {
     <>
       <div className="page-head">
         <div>
-          <h1>{business.name}</h1>
-          {program && (
-            <p className="muted">
-              {program.program.stampsRequired} pieczątek → {program.program.rewardName}
-            </p>
-          )}
+          <h1 className="with-logo">
+            {images?.assets.logo && <img src={api.url(images.assets.logo)} alt="" />}
+            {business.name}
+          </h1>
         </div>
         {stats && (
           <dl className="stats">
@@ -78,14 +77,13 @@ export function Business() {
         )}
       </div>
       <nav className="tabs">
-        {tab('dashboard', 'Dashboard')}
+        {session.user.isAdmin && tab('dane', 'Dane firmy')}
         {tab('.', 'Klienci')}
         {tab('kasy', 'Kasy')}
         {tab('promocje', 'Promocje')}
-        {tab('wiadomosci', 'Wiadomości')}
         {manages && tab('logo', 'Logo')}
         {manages && tab('pracownicy', 'Pracownicy')}
-        {session.user.isAdmin && tab('dane', 'Dane firmy')}
+        {tab('dashboard', 'Dashboard')}
       </nav>
       <Outlet />
     </>
@@ -119,39 +117,35 @@ export function Customers() {
       }>
       {!data ? (
         <Loading error={error} />
-      ) : data.customers.length === 0 ? (
-        <p className="muted">{search ? 'Nie ma klienta o tym numerze.' : 'Nie ma jeszcze klientów.'}</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Numer</th>
-              <th>Karta</th>
-              <th className="num">Nagrody</th>
-              <th>Zgoda marketingowa</th>
-              <th>Status</th>
-              <th>Dołączył</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.customers.map(c => (
-              <tr key={c.code}>
-                <td>
-                  <Link to={`klienci/${c.code}`}>
-                    <code>{c.code}</code>
-                  </Link>
-                </td>
-                <td>
-                  <Stamps progress={c.progress} />
-                </td>
-                <td className="num">{c.progress.totalRedeems}</td>
-                <td>{c.marketingConsent ? 'tak' : 'nie'}</td>
-                <td>{c.blocked ? <span className="badge danger">Zablokowany</span> : 'aktywny'}</td>
-                <td>{dateTime(c.joinedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          rows={data.customers}
+          rowKey={c => c.code}
+          filterable={false}
+          empty={search ? 'Nie ma klienta o tym numerze.' : 'Nie ma jeszcze klientów.'}
+          columns={[
+            {
+              key: 'code',
+              label: 'Numer',
+              value: c => c.code,
+              render: c => (
+                <Link to={`klienci/${c.code}`}>
+                  <code>{c.code}</code>
+                </Link>
+              ),
+            },
+            {key: 'card', label: 'Karta', value: c => c.progress.filled, render: c => <Stamps progress={c.progress} />},
+            {key: 'redeems', label: 'Nagrody', value: c => c.progress.totalRedeems, num: true},
+            {key: 'consent', label: 'Zgoda marketingowa', value: c => (c.marketingConsent ? 'tak' : 'nie')},
+            {
+              key: 'status',
+              label: 'Status',
+              value: c => (c.blocked ? 'Zablokowany' : 'aktywny'),
+              render: c => (c.blocked ? <span className="badge danger">Zablokowany</span> : 'aktywny'),
+            },
+            {key: 'joined', label: 'Dołączył', value: c => new Date(c.joinedAt), render: c => dateTime(c.joinedAt)},
+          ]}
+        />
       )}
     </Card>
   );
@@ -218,41 +212,37 @@ export function Customer() {
         <span className="muted">dołączył {dateTime(data.customer.joinedAt)}</span>
       </div>
       <FormNote error={error} />
-      <table>
-        <thead>
-          <tr>
-            <th>Kiedy</th>
-            <th>Zdarzenie</th>
-            <th>Kasa</th>
-            <th>Kto</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {data.events.map(e => (
-            <tr key={e.id} className={voided.has(e.id) ? 'voided' : undefined}>
-              <td>{dateTime(e.createdAt)}</td>
-              <td>{EVENT_NAMES[e.type]}</td>
-              <td>{e.tillId ?? '—'}</td>
-              <td>{e.staffEmail ?? 'klient'}</td>
-              <td className="num">
-                {e.type === 'stamp' &&
-                  (voided.has(e.id) ? (
-                    <span className="muted">anulowana</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="ghost small"
-                      onClick={act(() => api.post(`/panel/businesses/${businessId}/events/${e.id}/void`))}>
-                      Anuluj
-                    </button>
-                  ))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {data.events.length === 0 && <p className="muted">Brak zdarzeń.</p>}
+      <DataTable
+        rows={data.events}
+        rowKey={e => e.id}
+        rowClass={e => (voided.has(e.id) ? 'voided' : undefined)}
+        empty="Brak zdarzeń."
+        columns={[
+          {key: 'when', label: 'Kiedy', value: e => new Date(e.createdAt), render: e => dateTime(e.createdAt)},
+          {key: 'type', label: 'Zdarzenie', value: e => EVENT_NAMES[e.type]},
+          {key: 'till', label: 'Kasa', value: e => e.tillId ?? '—'},
+          {key: 'who', label: 'Kto', value: e => e.staffEmail ?? 'klient'},
+          {
+            key: 'action',
+            label: '',
+            plain: true,
+            num: true,
+            value: () => null,
+            render: e =>
+              e.type === 'stamp' &&
+              (voided.has(e.id) ? (
+                <span className="muted">anulowana</span>
+              ) : (
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={act(() => api.post(`/panel/businesses/${businessId}/events/${e.id}/void`))}>
+                  Anuluj
+                </button>
+              )),
+          },
+        ]}
+      />
     </Card>
   );
 }

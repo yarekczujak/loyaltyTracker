@@ -24,7 +24,7 @@ function appWith(fetch: typeof globalThis.fetch) {
   function Provider({children}: {children: React.ReactNode}) {
     const [service] = React.useState(() => testService(fetch));
     return (
-      <LoyaltyProvider service={service} devFillTo={null}>
+      <LoyaltyProvider service={service}>
         {children}
       </LoyaltyProvider>
     );

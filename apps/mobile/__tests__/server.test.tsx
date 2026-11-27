@@ -29,11 +29,11 @@ function recordingFetch() {
   return {sent, fetch};
 }
 
-function appWith(fetch: typeof globalThis.fetch, devFillTo: number | null = null) {
+function appWith(fetch: typeof globalThis.fetch) {
   function Provider({children}: {children: React.ReactNode}) {
     const [service] = React.useState(() => testService(fetch));
     return (
-      <LoyaltyProvider service={service} devFillTo={devFillTo}>
+      <LoyaltyProvider service={service}>
         {children}
       </LoyaltyProvider>
     );
@@ -117,14 +117,4 @@ test('back in the app, the queue is sent again', async () => {
   const listeners = addListener.mock.calls.filter(([type]) => type === 'change').map(([, l]) => l);
   await act(async () => listeners.forEach(l => l('active')));
   expect(scans(sent).length).toBe(tries + 1);
-});
-
-test('in development the card is filled up by scans of the mock till code - the server takes them as any scan', async () => {
-  const {sent, fetch} = recordingFetch();
-  await renderApp('/', appWith(fetch, 10));
-  await screen.findByLabelText('Troll Kebab');
-  await act(async () => {});
-  expect(filledStamps()).toBe(10);
-  // the first one sent; without the internet the other 9 wait in the queue behind it
-  expect(scans(sent)[0].body).toEqual({code: TILL_QR});
 });

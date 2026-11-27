@@ -78,7 +78,10 @@ test('there is no top bar with "TROLL KEBAB"', async () => {
 
 test('the card says what to collect for the reward', async () => {
   await renderHome();
-  expect(await screen.findByText('Zbierz 10 pieczątek i odbierz mały lawasz gratis')).toBeOnTheScreen();
+  // a new phone: no card from the server yet, no promotion - the word of thanks in its place
+  expect(
+    await screen.findByText('Zbierz 10 pieczątek i odbierz Kebab dla najlepszego klienta :) gratis'),
+  ).toBeOnTheScreen();
   expect(screen.queryByText(/^Jeszcze/)).toBeNull();
 });
 
