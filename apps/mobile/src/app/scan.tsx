@@ -201,7 +201,7 @@ export default function ScanScreen() {
       {offer && (
         <BrandDialog
           title="Masz pełną kartę!"
-          message={`Wykorzystać ${program.stampsRequired} pieczątek na ${promoTitle} gratis? Pokaż następny ekran przy kasie.`}
+          message={`Wykorzystaj pieczątki i odbierz \n\n ${promoTitle} \n\n  Pokaż następny ekran przy kasie.`}
           action={{
             title: 'Wykorzystaj',
             onPress: async () => {

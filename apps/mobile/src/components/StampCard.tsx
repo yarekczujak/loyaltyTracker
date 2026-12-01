@@ -18,8 +18,8 @@ export function StampCard({slot, gap, showFull = false}: {slot: number; gap: num
   const status = state.customer.blocked
     ? 'Karta zablokowana – zapytaj obsługę lokalu.'
     : progress.full
-    ? `Karta pełna! Zeskanuj kod przy kasie i odbierz ${promoTitle}.`
-    : `Zbierz ${program.stampsRequired} ${stampsWord(program.stampsRequired)} i odbierz ${promoTitle} gratis`;
+    ? 'Tapnij logo i odbierz nagrodę!'
+    : `Zbierz ${program.stampsRequired} ${stampsWord(program.stampsRequired)} i odbierz\n${promoTitle}\ngratis`;
 
   const rows = Array.from({length: Math.ceil(program.stampsRequired / PER_ROW)}, (_, r) =>
     Array.from({length: PER_ROW}, (__, c) => r * PER_ROW + c).filter(i => i < program.stampsRequired),

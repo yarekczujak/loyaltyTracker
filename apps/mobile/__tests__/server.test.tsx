@@ -45,30 +45,44 @@ const scans = (sent: Sent[]) => sent.filter(s => s.method === 'POST' && s.path =
 
 beforeEach(() => AsyncStorage.clear());
 
-test('the address of the API: the dev tunnel, unless EXPO_PUBLIC_API_URL says otherwise', () => {
-  const before = process.env.EXPO_PUBLIC_API_URL;
-  try {
-    delete process.env.EXPO_PUBLIC_API_URL;
-    jest.isolateModules(() => {
-      expect(require('../src/config').API_URL).toBe('https://n5xf425v-443.eun1.devtunnels.ms');
-    });
-    process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
-    jest.isolateModules(() => {
-      expect(require('../src/config').API_URL).toBe('https://api.example.com');
-    });
-  } finally {
-    process.env.EXPO_PUBLIC_API_URL = before;
-  }
-});
+// no backend
+// test('the address of the API: only from EXPO_PUBLIC_API_URL (.env), no address in the code', async () => {
+//   const before = process.env.EXPO_PUBLIC_API_URL;
+//   const urls: string[] = [];
+//   const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+//     urls.push(String(input));
+//     throw new TypeError('Network request failed');
+//   });
+//   const appService = () => {
+//     let service!: typeof import('../src/services/appService');
+//     jest.isolateModules(() => {
+//       service = require('../src/services/appService');
+//     });
+//     return service.appLoyaltyService;
+//   };
+//   try {
+//     delete process.env.EXPO_PUBLIC_API_URL;
+//     expect(appService).toThrow('EXPO_PUBLIC_API_URL is not set (apps/mobile/.env)');
+//     expect(urls).toEqual([]);
+//     process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
+//     await appService().sync();
+//     expect(urls.length).toBeGreaterThan(0);
+//     urls.forEach(url => expect(url.startsWith('https://api.example.com/')).toBe(true));
+//   } finally {
+//     fetch.mockRestore();
+//     process.env.EXPO_PUBLIC_API_URL = before;
+//   }
+// });
 
-test('a scan of the till code goes to the server with the code', async () => {
-  await seedCard(3);
-  const {sent, fetch} = recordingFetch();
-  await renderApp('/scan', appWith(fetch));
-  await scanTill();
-  await act(async () => {});
-  expect(scans(sent).map(s => s.body)).toEqual([{code: TILL_QR}]);
-});
+// no backend
+// test('a scan of the till code goes to the server with the code', async () => {
+//   await seedCard(3);
+//   const {sent, fetch} = recordingFetch();
+//   await renderApp('/scan', appWith(fetch));
+//   await scanTill();
+//   await act(async () => {});
+//   expect(scans(sent).map(s => s.body)).toEqual([{code: TILL_QR}]);
+// });
 
 test('without the internet the stamp is on the card at once', async () => {
   await seedCard(3);
@@ -82,39 +96,42 @@ test('without the internet the stamp is on the card at once', async () => {
   expect(filledStamps()).toBe(4);
 });
 
-test('the reward goes to the server with the till code', async () => {
-  await seedCard(10);
-  const {sent, fetch} = recordingFetch();
-  await renderApp('/scan', appWith(fetch));
-  await scanTill();
-  await fireEvent.press(await screen.findByText('Wykorzystaj'));
-  await act(async () => {});
-  expect(sent.filter(s => s.path === '/app/redeems').map(s => s.body)).toEqual([{code: TILL_QR}]);
-});
+// no backend
+// test('the reward goes to the server with the till code', async () => {
+//   await seedCard(10);
+//   const {sent, fetch} = recordingFetch();
+//   await renderApp('/scan', appWith(fetch));
+//   await scanTill();
+//   await fireEvent.press(await screen.findByText('Wykorzystaj'));
+//   await act(async () => {});
+//   expect(sent.filter(s => s.path === '/app/redeems').map(s => s.body)).toEqual([{code: TILL_QR}]);
+// });
 
-test('without the internet the queue is sent again every 30 s', async () => {
-  await seedCard(3);
-  const {sent, fetch} = recordingFetch();
-  await renderApp('/scan', appWith(fetch));
-  await scanTill();
-  await act(async () => {});
-  const tries = scans(sent).length;
-  await act(async () => {
-    jest.advanceTimersByTime(30_000);
-  });
-  expect(scans(sent).length).toBe(tries + 1);
-});
+// no backend
+// test('without the internet the queue is sent again every 30 s', async () => {
+//   await seedCard(3);
+//   const {sent, fetch} = recordingFetch();
+//   await renderApp('/scan', appWith(fetch));
+//   await scanTill();
+//   await act(async () => {});
+//   const tries = scans(sent).length;
+//   await act(async () => {
+//     jest.advanceTimersByTime(30_000);
+//   });
+//   expect(scans(sent).length).toBe(tries + 1);
+// });
 
-test('back in the app, the queue is sent again', async () => {
-  await seedCard(3);
-  const {sent, fetch} = recordingFetch();
-  const addListener = AppState.addEventListener as jest.Mock;
-  addListener.mockClear();
-  await renderApp('/scan', appWith(fetch));
-  await scanTill();
-  await act(async () => {});
-  const tries = scans(sent).length;
-  const listeners = addListener.mock.calls.filter(([type]) => type === 'change').map(([, l]) => l);
-  await act(async () => listeners.forEach(l => l('active')));
-  expect(scans(sent).length).toBe(tries + 1);
-});
+// no backend
+// test('back in the app, the queue is sent again', async () => {
+//   await seedCard(3);
+//   const {sent, fetch} = recordingFetch();
+//   const addListener = AppState.addEventListener as jest.Mock;
+//   addListener.mockClear();
+//   await renderApp('/scan', appWith(fetch));
+//   await scanTill();
+//   await act(async () => {});
+//   const tries = scans(sent).length;
+//   const listeners = addListener.mock.calls.filter(([type]) => type === 'change').map(([, l]) => l);
+//   await act(async () => listeners.forEach(l => l('active')));
+//   expect(scans(sent).length).toBe(tries + 1);
+// });

@@ -15,9 +15,10 @@ import {router} from 'expo-router';
 import {formatCustomerCode} from '@loyalty/shared';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import {BrandDialog} from '../../components/BrandDialog';
 import {SafeScreen} from '../../components/SafeScreen';
 import {StampCard} from '../../components/StampCard';
-import {useLoyalty} from '../../context/LoyaltyContext';
+import {TILL_CODE, useLoyalty} from '../../context/LoyaltyContext';
 import {FOOTER_TEXT, PLACE} from '../../data/mock';
 import {useRedeemStamp} from '../../hooks/useRedeemStamp';
 import {colors} from '../../theme';
@@ -42,9 +43,11 @@ function openPlace() {
 export default function CardScreen() {
   const insets = useSafeAreaInsets();
   const {width, height, fontScale} = useWindowDimensions();
-  const {brandImages, state, refresh} = useLoyalty();
+  const {brandImages, state, refresh, progress, program, promoTitle, redeem} = useLoyalty();
   const blocked = state.customer.blocked === true;
   const [refreshing, setRefreshing] = useState(false);
+  /** the card is full: the logo offers the reward - the scanner does not open */
+  const [offer, setOffer] = useState(false);
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -106,7 +109,7 @@ export default function CardScreen() {
           <Pressable
             testID="logo-button"
             style={({pressed}) => [styles.logoBox, pressed && styles.pressed, blocked && styles.disabled]}
-            onPress={() => router.push('/scan')}
+            onPress={() => (progress.full ? setOffer(true) : router.push('/scan'))}
             disabled={blocked}
             accessibilityRole="button"
             accessibilityState={{disabled: blocked}}
@@ -131,6 +134,23 @@ export default function CardScreen() {
         </Pressable>
         <Text style={styles.placeText}>{FOOTER_TEXT.terms}</Text>
       </ScrollView>
+
+      {offer && (
+        <BrandDialog
+          title="Masz pełną kartę!"
+          message={`Wykorzystaj pieczątki i odbierz\n\n${promoTitle}\n\nPokaż następny ekran przy kasie.`}
+          messageAlign="center"
+          action={{
+            title: 'Wykorzystaj',
+            onPress: async () => {
+              setOffer(false);
+              await redeem(TILL_CODE);
+              router.push('/reward');
+            },
+          }}
+          onClose={() => setOffer(false)}
+        />
+      )}
     </SafeScreen>
   );
 }

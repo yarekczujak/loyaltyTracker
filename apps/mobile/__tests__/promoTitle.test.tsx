@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {fireEvent, screen} from '@testing-library/react-native';
 
-import {renderApp, scanTill, seedCard} from '../test-utils/loyalty';
+import {renderApp, seedCard} from '../test-utils/loyalty';
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -17,19 +17,19 @@ const promo = (over = {}) => ({
 
 beforeEach(() => AsyncStorage.clear());
 
-test("the full card: \"Zeskanuj kod przy kasie i odbierz\" the running promotion's title", async () => {
+test('the full card: "Tapnij logo i odbierz nagrodę!" - not the promotion\'s title', async () => {
   await seedCard(10, 0, {promotions: [promo()]});
   await renderApp('/');
-  expect(
-    await screen.findByText('Karta pełna! Zeskanuj kod przy kasie i odbierz Trollowy wtorek - XXL w cenie dużego.'),
-  ).toBeOnTheScreen();
+  expect(await screen.findByText('Tapnij logo i odbierz nagrodę!')).toBeOnTheScreen();
+  expect(screen.queryByText(/Trollowy wtorek/)).toBeNull();
 });
 
-test('no promotion running (over, or not yet): "Kebab dla najlepszego klienta :)" there', async () => {
+test('no promotion running (over, or not yet): "MAŁY LAWASZ :)" there', async () => {
   await seedCard(10, 0, {promotions: [promo({validFrom: day(-10), validTo: day(-1)}), promo({id: 'p2', validFrom: day(2), validTo: day(9)})]});
   await renderApp('/');
+  await fireEvent.press(await screen.findByLabelText('Troll Kebab'));
   expect(
-    await screen.findByText('Karta pełna! Zeskanuj kod przy kasie i odbierz Kebab dla najlepszego klienta :).'),
+    await screen.findByText('Wykorzystaj pieczątki i odbierz MAŁY LAWASZ :) Pokaż następny ekran przy kasie.'),
   ).toBeOnTheScreen();
 });
 
@@ -59,9 +59,8 @@ test("instead of the program's reward - the promotion's title: in the full card 
   await seedCard(10, 0, {promotions: [promo({title: 'cola dla trolla'})]});
   await renderApp('/');
   await fireEvent.press(await screen.findByLabelText('Troll Kebab'));
-  await scanTill();
   expect(
-    await screen.findByText('Wykorzystać 10 pieczątek na cola dla trolla gratis? Pokaż następny ekran przy kasie.'),
+    await screen.findByText('Wykorzystaj pieczątki i odbierz cola dla trolla Pokaż następny ekran przy kasie.'),
   ).toBeOnTheScreen();
   await fireEvent.press(screen.getByText('Wykorzystaj'));
   expect(await screen.findByText('COLA DLA TROLLA GRATIS')).toBeOnTheScreen();

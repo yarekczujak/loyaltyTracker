@@ -20,7 +20,8 @@
       "permissions": [
         "android.permission.CAMERA"
       ],
-      "package": "pl.trollkebab.app"
+      "package": "pl.trollkebab.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -37,7 +38,8 @@
           "barcodeScannerEnabled": true
         }
       ],
-      "./plugins/withFastGradle"
+      "./plugins/withFastGradle",
+      "./plugins/withReleaseSigning"
     ],
     "scheme": "trollkebab",
     "backgroundColor": "#1E1510"

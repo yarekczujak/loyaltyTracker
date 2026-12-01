@@ -3,14 +3,13 @@ import {Animated, Dimensions} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {act, fireEvent, screen} from '@testing-library/react-native';
 
-import {filledStamps, renderApp, scanTill, seedCard, withLoyalty} from '../test-utils/loyalty';
+import {filledStamps, renderApp, seedCard, withLoyalty} from '../test-utils/loyalty';
 
-/** the card, the scanner, the full card's dialog, the reward screen, "Gotowe" - back on the card */
+/** the full card, a tap on the logo - the full card's dialog, the reward screen, "Gotowe" - back on the card */
 async function takeReward() {
   await seedCard(10);
   const router = await renderApp('/');
   await fireEvent.press(await screen.findByLabelText('Troll Kebab'));
-  await scanTill();
   await fireEvent.press(await screen.findByText('Wykorzystaj'));
   await fireEvent.press(await screen.findByText('Gotowe'));
   return router;

@@ -14,16 +14,18 @@ type Props = {
   onClose: () => void;
   /** 'reward': good news (green), 'warning': something is wrong (the orange of "KEBAB") */
   tone?: 'reward' | 'warning';
+  /** the message's alignment; centred unless set */
+  messageAlign?: 'center' | 'justify';
 };
 
 /** the app's own dialog, in the card's style - over the screen it is shown on, no animation */
-export function BrandDialog({title, message, action, onClose, tone = 'reward'}: Props) {
+export function BrandDialog({title, message, action, onClose, tone = 'reward', messageAlign = 'center'}: Props) {
   return (
     <View style={styles.backdrop}>
       <View style={styles.outer} accessibilityViewIsModal>
         <View style={styles.inner}>
           <Text style={[styles.title, {color: tone === 'warning' ? colors.accent : colors.reward}]}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
+          <Text style={[styles.message, {textAlign: messageAlign}]}>{message}</Text>
           {action && (
             <BrandButton title={action.title} variant="reward" onPress={action.onPress} style={styles.action} />
           )}

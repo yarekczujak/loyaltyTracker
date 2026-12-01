@@ -3,7 +3,7 @@ import {StyleSheet} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {act, screen} from '@testing-library/react-native';
 import {renderRouter} from 'expo-router/testing-library';
-import {buildTillQr} from '@loyalty/shared';
+// import {buildTillQr} from '@loyalty/shared';
 
 import TabsLayout from '../src/app/(tabs)/_layout';
 import CardScreen from '../src/app/(tabs)/index';
@@ -13,7 +13,7 @@ import PromosScreen from '../src/app/(tabs)/promos';
 import RewardScreen from '../src/app/reward';
 import ScanScreen from '../src/app/scan';
 import {LoyaltyProvider} from '../src/context/LoyaltyContext';
-import {PROGRAM, PROMOTIONS, TILL, TROLL_KEBAB} from '../src/data/mock';
+import {PROGRAM, PROMOTIONS, TROLL_KEBAB} from '../src/data/mock';
 import {createLoyaltyService} from '../src/services/loyaltyService';
 
 /** a promotion running all the time: "mały lawasz" - what the card offers */
@@ -112,7 +112,9 @@ export function orderOf(root: unknown, props: Record<string, unknown>) {
 /** the camera reads the till's QR code - a real scan, as on the phone */
 export async function scanTill() {
   const camera = await screen.findByTestId('camera');
-  await act(async () => camera.props.onBarcodeScanned({data: buildTillQr(TILL), type: 'qr'}));
+  // no backend: the one code that gives a stamp
+  await act(async () => camera.props.onBarcodeScanned({data: 'LT1:TILL:troll-kebab:l-1:5JQPX', type: 'qr'}));
+  // await act(async () => camera.props.onBarcodeScanned({data: buildTillQr(TILL), type: 'qr'}));
 }
 
 /** all the app's screens */

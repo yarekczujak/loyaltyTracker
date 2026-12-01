@@ -20,6 +20,9 @@ export type ScanCheck = ScanOutcome | {kind: 'not-till-code'} | {kind: 'other-bu
 /** the stamps for the reward: 10, fixed - not the program's number */
 export const STAMPS_REQUIRED = 10;
 
+/** no backend: the one till code that gives a stamp */
+export const TILL_CODE = 'LT1:TILL:troll-kebab:l-1:5JQPX';
+
 /** while the queue waits for the internet, it is sent again this often */
 const RETRY_MS = 30_000;
 /** a scan waits this long for the customer's status from the server - then goes on as known (no internet) */
@@ -93,36 +96,40 @@ export function LoyaltyProvider({
       .load()
       .then(v => {
         show(v);
-        sync();
+        // no backend
+        // sync();
       });
-  }, [service, show, sync]);
+  }, [service, show]);
 
-  // back in the app: maybe the internet is back too
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') {
-        sync();
-      }
-    });
-    return () => subscription.remove();
-  }, [sync]);
+  // no backend
+  // // back in the app: maybe the internet is back too
+  // useEffect(() => {
+  //   const subscription = AppState.addEventListener('change', state => {
+  //     if (state === 'active') {
+  //       sync();
+  //     }
+  //   });
+  //   return () => subscription.remove();
+  // }, [sync]);
 
-  // something waits for the internet: try again now and then
-  const waiting = (view?.pending ?? 0) > 0;
-  useEffect(() => {
-    if (!waiting) {
-      return;
-    }
-    const timer = setInterval(sync, RETRY_MS);
-    return () => clearInterval(timer);
-  }, [waiting, sync]);
+  // no backend
+  // // something waits for the internet: try again now and then
+  // const waiting = (view?.pending ?? 0) > 0;
+  // useEffect(() => {
+  //   if (!waiting) {
+  //     return;
+  //   }
+  //   const timer = setInterval(sync, RETRY_MS);
+  //   return () => clearInterval(timer);
+  // }, [waiting, sync]);
 
   const apply = useCallback(
     async (action: Promise<LoyaltyView>) => {
       show(await action);
-      sync();
+      // no backend
+      // sync();
     },
-    [show, sync],
+    [show],
   );
 
   const value = useMemo<Value | null>(() => {
@@ -130,7 +137,9 @@ export function LoyaltyProvider({
       return null;
     }
     const program = {...view.program, stampsRequired: STAMPS_REQUIRED};
-    const {state} = view;
+    // no backend: no customer's status - the one on the phone came from the server once
+    const state = {...view.state, customer: {...view.state.customer, blocked: undefined}};
+    // const {state} = view;
     const d = today();
     const promotions = view.promotions
       .filter(p => p.validFrom <= d && p.validTo >= d)
@@ -145,44 +154,50 @@ export function LoyaltyProvider({
       pendingStamp,
       clearPendingStamp: () => setPendingStamp(false),
       checkScan: async data => {
-        const till = parseTillQr(data);
-        if (!till) {
+        // no backend: only TILL_CODE - a stamp, on a full card the reward; nothing else is checked
+        if (data !== TILL_CODE) {
           return {kind: 'not-till-code'};
         }
-        if (till.businessId !== TROLL_KEBAB.id) {
-          return {kind: 'other-business'};
-        }
-        // blocked in the panel since the card was last synced? the server says - without the internet: as known
-        const fresh = await Promise.race([
-          service.sync().catch(() => null),
-          new Promise<null>(resolve => setTimeout(() => resolve(null), STATUS_WAIT_MS)),
-        ]);
-        if (fresh) {
-          show(fresh);
-        }
-        const now = fresh ?? view;
-        // a till removed in the panel: its code works no more
-        if (now.tills && !now.tills.includes(till.locationId)) {
-          return {kind: 'not-till-code'};
-        }
-        // an old code of a till (added again, or printed before): the server knows - without the internet: it decides later
-        const working = await Promise.race([
-          service.checkCode(data),
-          new Promise<null>(resolve => setTimeout(() => resolve(null), STATUS_WAIT_MS)),
-        ]);
-        if (working === false) {
-          return {kind: 'not-till-code'};
-        }
-        if (now.state.customer.blocked) {
-          return {kind: 'blocked'};
-        }
-        return scanOutcome({...now.program, stampsRequired: STAMPS_REQUIRED}, now.state.events);
+        return scanOutcome(program, view.state.events);
+        // const till = parseTillQr(data);
+        // if (!till) {
+        //   return {kind: 'not-till-code'};
+        // }
+        // if (till.businessId !== TROLL_KEBAB.id) {
+        //   return {kind: 'other-business'};
+        // }
+        // // blocked in the panel since the card was last synced? the server says - without the internet: as known
+        // const fresh = await Promise.race([
+        //   service.sync().catch(() => null),
+        //   new Promise<null>(resolve => setTimeout(() => resolve(null), STATUS_WAIT_MS)),
+        // ]);
+        // if (fresh) {
+        //   show(fresh);
+        // }
+        // const now = fresh ?? view;
+        // // a till removed in the panel: its code works no more
+        // if (now.tills && !now.tills.includes(till.locationId)) {
+        //   return {kind: 'not-till-code'};
+        // }
+        // // an old code of a till (added again, or printed before): the server knows - without the internet: it decides later
+        // const working = await Promise.race([
+        //   service.checkCode(data),
+        //   new Promise<null>(resolve => setTimeout(() => resolve(null), STATUS_WAIT_MS)),
+        // ]);
+        // if (working === false) {
+        //   return {kind: 'not-till-code'};
+        // }
+        // if (now.state.customer.blocked) {
+        //   return {kind: 'blocked'};
+        // }
+        // return scanOutcome({...now.program, stampsRequired: STAMPS_REQUIRED}, now.state.events);
       },
       addStamp: code => apply(service.scan(code)),
       redeem: async code => {
         show(await service.redeem(code));
         setPendingStamp(true);
-        sync();
+        // no backend
+        // sync();
       },
       markRead: id => apply(service.markRead(id)),
       setMarketingConsent: v => apply(service.setMarketingConsent(v)),

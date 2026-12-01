@@ -12,21 +12,21 @@ beforeEach(() => AsyncStorage.clear());
 /** the running promotion: its title is what the full card offers */
 const LAWASZ = [{id: 'p1', businessId: 'troll-kebab', title: 'mały lawasz', body: '', validFrom: '2026-01-01', validTo: '2099-12-31'}];
 
-test('a full card offers the small lavash', async () => {
+test('a full card: "Tapnij logo i odbierz nagrodę!"', async () => {
   await seedCard(10, 0, {promotions: LAWASZ});
   await render('/');
-  expect(await screen.findByText('Karta pełna! Zeskanuj kod przy kasie i odbierz mały lawasz.')).toBeOnTheScreen();
+  expect(await screen.findByText('Tapnij logo i odbierz nagrodę!')).toBeOnTheScreen();
 });
 
-test('the 10th stamp: no text under the frame, the card then offers the small lavash', async () => {
+test('the 10th stamp: no text under the frame, then the full card on the card', async () => {
   await seedCard(9, 0, {promotions: LAWASZ});
   await render('/scan');
   await scanTill();
-  expect(screen.queryByText(/Karta pełna|Pieczątka/)).toBeNull();
+  expect(screen.queryByText(/Karta pełna|Tapnij logo|Pieczątka/)).toBeNull();
   await act(async () => {
     jest.advanceTimersByTime(2000);
   });
-  expect(await screen.findByText('Karta pełna! Zeskanuj kod przy kasie i odbierz mały lawasz.')).toBeOnTheScreen();
+  expect(await screen.findByText('Tapnij logo i odbierz nagrodę!')).toBeOnTheScreen();
 });
 
 test('the reward screen shows the small lavash', async () => {

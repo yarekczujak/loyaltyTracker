@@ -4,7 +4,7 @@ import {act, fireEvent, screen} from '@testing-library/react-native';
 
 import {LoyaltyProvider} from '../src/context/LoyaltyContext';
 import {createAssetCache, type Files} from '../src/services/assetCache';
-import {renderApp, scanTill, seedCard, testService} from '../test-utils/loyalty';
+import {renderApp, seedCard, testService} from '../test-utils/loyalty';
 
 const SERVER = {
   logo: '/app/businesses/troll-kebab/assets/logo?v=aaaaaaaaaaaa',
@@ -99,7 +99,6 @@ test('the big stamp of the reward: the downloaded image', async () => {
   await renderApp('/', appWith(files));
   await settle();
   await fireEvent.press(await screen.findByLabelText('Troll Kebab'));
-  await scanTill();
   await fireEvent.press(await screen.findByText('Wykorzystaj'));
   await fireEvent.press(await screen.findByText('Gotowe'));
   expect(sourceOf(await screen.findByTestId('redeem-stamp')).uri).toBe('file:///data/brand/stamp-cccccccccccc');

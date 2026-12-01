@@ -79,4 +79,5 @@ export const WELCOME_MESSAGE: Omit<InboxMessage, 'id' | 'sentAt' | 'read'> = {
 };
 
 /** under the stamps and on the reward screen when no promotion runs */
-export const NO_PROMOTION_TEXT = 'Kebab dla najlepszego klienta :)';
+/** export const NO_PROMOTION_TEXT = 'Kebab dla najlepszego klienta :)'; */
+export const NO_PROMOTION_TEXT = 'MAŁY LAWASZ :)';

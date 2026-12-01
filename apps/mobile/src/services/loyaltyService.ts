@@ -242,8 +242,9 @@ export function createLoyaltyService({
       return view();
     },
     sync: async () => {
-      running = running.then(syncOnce, syncOnce);
-      await running;
+      // no backend: nothing is sent, the card is the one on the phone
+      // running = running.then(syncOnce, syncOnce);
+      // await running;
       return view();
     },
     scan: code => queue({kind: 'scan', code, at: now()}),
@@ -255,17 +256,19 @@ export function createLoyaltyService({
       await persist();
       return view();
     },
-    checkCode: async code => {
-      const s = await data();
-      if (!s.token) {
-        return null;
-      }
-      try {
-        const res = await call('POST', '/app/tills/check', {code});
-        return res.status === 200 ? res.body?.ok === true : null;
-      } catch {
-        return null;
-      }
-    },
+    // no backend: no answer
+    checkCode: async () => null,
+    // checkCode: async code => {
+    //   const s = await data();
+    //   if (!s.token) {
+    //     return null;
+    //   }
+    //   try {
+    //     const res = await call('POST', '/app/tills/check', {code});
+    //     return res.status === 200 ? res.body?.ok === true : null;
+    //   } catch {
+    //     return null;
+    //   }
+    // },
   };
 }

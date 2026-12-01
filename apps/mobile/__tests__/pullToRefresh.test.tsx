@@ -59,32 +59,34 @@ test('the card screen is pulled down to refresh', async () => {
   expect(refreshControl().props.refreshing).toBe(false);
 });
 
-test('pulled down: the stamps from the server', async () => {
-  await seedCard(3);
-  const s = await server();
-  await renderApp('/', appWith(s.fetch));
-  await screen.findByLabelText('Troll Kebab');
-  await act(async () => {});
-  expect(filledStamps()).toBe(3);
+// no backend
+// test('pulled down: the stamps from the server', async () => {
+//   await seedCard(3);
+//   const s = await server();
+//   await renderApp('/', appWith(s.fetch));
+//   await screen.findByLabelText('Troll Kebab');
+//   await act(async () => {});
+//   expect(filledStamps()).toBe(3);
 
-  s.card.state.events.push(stamp(1), stamp(2));
-  s.requests.length = 0;
-  await pullDown();
-  expect(s.requests).toContain('GET /app/businesses/troll-kebab/card');
-  expect(filledStamps()).toBe(5);
-  expect(refreshControl().props.refreshing).toBe(false);
-});
+//   s.card.state.events.push(stamp(1), stamp(2));
+//   s.requests.length = 0;
+//   await pullDown();
+//   expect(s.requests).toContain('GET /app/businesses/troll-kebab/card');
+//   expect(filledStamps()).toBe(5);
+//   expect(refreshControl().props.refreshing).toBe(false);
+// });
 
-test('pulled down: the status of the customer - blocked', async () => {
-  await seedCard(3);
-  const s = await server();
-  await renderApp('/', appWith(s.fetch));
-  await screen.findByLabelText('Troll Kebab');
-  await act(async () => {});
-  s.card.state.customer.blocked = true;
-  await pullDown();
-  expect(await screen.findByText('Karta zablokowana – zapytaj obsługę lokalu.')).toBeOnTheScreen();
-});
+// no backend
+// test('pulled down: the status of the customer - blocked', async () => {
+//   await seedCard(3);
+//   const s = await server();
+//   await renderApp('/', appWith(s.fetch));
+//   await screen.findByLabelText('Troll Kebab');
+//   await act(async () => {});
+//   s.card.state.customer.blocked = true;
+//   await pullDown();
+//   expect(await screen.findByText('Karta zablokowana – zapytaj obsługę lokalu.')).toBeOnTheScreen();
+// });
 
 test('without the internet the spinner does not hang - the card as it was', async () => {
   await seedCard(3);
@@ -95,13 +97,14 @@ test('without the internet the spinner does not hang - the card as it was', asyn
   expect(filledStamps()).toBe(3);
 });
 
-test('pulled down: unblocked in the panel - the card is back to normal', async () => {
-  await seedCard(3, 0, {blocked: true});
-  const s = await server();
-  await renderApp('/', appWith(s.fetch));
-  expect(await screen.findByText('Karta zablokowana – zapytaj obsługę lokalu.')).toBeOnTheScreen();
-  s.card.state.customer.blocked = false;
-  await pullDown();
-  expect(await screen.findByText('Zbierz 10 pieczątek i odbierz mały lawasz gratis')).toBeOnTheScreen();
-  expect(screen.queryByText(/Karta zablokowana/)).toBeNull();
-});
+// no backend
+// test('pulled down: unblocked in the panel - the card is back to normal', async () => {
+//   await seedCard(3, 0, {blocked: true});
+//   const s = await server();
+//   await renderApp('/', appWith(s.fetch));
+//   expect(await screen.findByText('Karta zablokowana – zapytaj obsługę lokalu.')).toBeOnTheScreen();
+//   s.card.state.customer.blocked = false;
+//   await pullDown();
+//   expect(await screen.findByText('Zbierz 10 pieczątek i odbierz mały lawasz gratis')).toBeOnTheScreen();
+//   expect(screen.queryByText(/Karta zablokowana/)).toBeNull();
+// });
