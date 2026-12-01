@@ -1,4 +1,4 @@
-import {setReleaseSigning} from '../plugins/withReleaseSigning';
+import {setReleaseSigning, setUploadProperties} from '../plugins/withReleaseSigning';
 
 /** the part of android/app/build.gradle that `expo prebuild` generates (SDK 58) */
 const generated = `    signingConfigs {
@@ -61,4 +61,49 @@ test('the debug build stays signed with the debug key', () => {
 test('applied twice: the same file', () => {
   const once = setReleaseSigning(generated);
   expect(setReleaseSigning(once)).toBe(once);
+});
+
+describe('the upload key in the repo (keystore/upload.properties) - into the generated android/gradle.properties', () => {
+  type Prop = {type: 'property'; key: string; value: string} | {type: 'comment'; value: string};
+  const generatedProps: Prop[] = [
+    {type: 'comment', value: 'Project-wide Gradle settings.'},
+    {type: 'property', key: 'hermesEnabled', value: 'true'},
+  ];
+  const upload = [
+    '# the upload key',
+    'TROLL_UPLOAD_STORE_FILE=../../keystore/troll-kebab-upload.keystore',
+    'TROLL_UPLOAD_KEY_ALIAS=troll-kebab',
+    'TROLL_UPLOAD_STORE_PASSWORD=secret',
+    'TROLL_UPLOAD_KEY_PASSWORD=secret',
+    '',
+  ].join('\n');
+  const value = (props: Prop[], key: string) =>
+    props.filter(p => p.type === 'property' && p.key === key).map(p => (p as {value: string}).value);
+
+  test('its four properties are added, the others left alone', () => {
+    const props = setUploadProperties(generatedProps, upload);
+    expect(value(props, 'TROLL_UPLOAD_STORE_FILE')).toEqual(['../../keystore/troll-kebab-upload.keystore']);
+    expect(value(props, 'TROLL_UPLOAD_KEY_ALIAS')).toEqual(['troll-kebab']);
+    expect(value(props, 'TROLL_UPLOAD_STORE_PASSWORD')).toEqual(['secret']);
+    expect(value(props, 'TROLL_UPLOAD_KEY_PASSWORD')).toEqual(['secret']);
+    expect(value(props, 'hermesEnabled')).toEqual(['true']);
+  });
+
+  test('applied twice: no duplicates', () => {
+    const twice = setUploadProperties(setUploadProperties(generatedProps, upload), upload);
+    expect(value(twice, 'TROLL_UPLOAD_STORE_FILE')).toHaveLength(1);
+    expect(value(twice, 'TROLL_UPLOAD_KEY_PASSWORD')).toHaveLength(1);
+  });
+
+  test('the file in the repo: the four properties, the keystore where its path points (from android/app)', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.join(__dirname, '..');
+    const props = setUploadProperties([], fs.readFileSync(path.join(root, 'keystore/upload.properties'), 'utf8'));
+    for (const key of ['TROLL_UPLOAD_STORE_FILE', 'TROLL_UPLOAD_KEY_ALIAS', 'TROLL_UPLOAD_STORE_PASSWORD', 'TROLL_UPLOAD_KEY_PASSWORD']) {
+      expect(value(props, key)).toHaveLength(1);
+    }
+    const store = path.resolve(root, 'android/app', value(props, 'TROLL_UPLOAD_STORE_FILE')[0]);
+    expect(fs.existsSync(store)).toBe(true);
+  });
 });

@@ -15,3 +15,11 @@ test('the AAB for Google Play: prebuilt, for the 64-bit and the 32-bit phones', 
   expect(script).toContain('./gradlew bundleRelease');
   expect(script).toContain('-PreactNativeArchitectures=armeabi-v7a,arm64-v8a');
 });
+
+test('the permissions the app does not use are blocked: the RN dev overlay, the shared storage', () => {
+  expect(app.expo.android.blockedPermissions).toEqual([
+    'android.permission.SYSTEM_ALERT_WINDOW',
+    'android.permission.READ_EXTERNAL_STORAGE',
+    'android.permission.WRITE_EXTERNAL_STORAGE',
+  ]);
+});
