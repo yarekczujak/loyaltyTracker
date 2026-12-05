@@ -25,6 +25,20 @@ test('back on the card after the reward: the big stamp lands on the still full c
   expect(filledStamps()).toBe(10);
 });
 
+test('the stamp waits behind the reward screen - however long the reward screen is shown', async () => {
+  await seedCard(10);
+  await renderApp('/');
+  await fireEvent.press(await screen.findByLabelText('Troll Kebab'));
+  await fireEvent.press(await screen.findByText('Wykorzystaj'));
+  await screen.findByText('Gotowe');
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  await fireEvent.press(screen.getByText('Gotowe'));
+  await screen.findByTestId('redeem-stamp');
+  expect(filledStamps()).toBe(10);
+});
+
 test('then the clean card comes in, the stamp is gone', async () => {
   await takeReward();
   await screen.findByTestId('redeem-stamp');

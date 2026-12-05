@@ -12,6 +12,7 @@ import {BrandButton} from '../components/BrandButton';
 import {BrandDialog} from '../components/BrandDialog';
 import {MaskedView} from '../components/MaskedView';
 import {SafeScreen} from '../components/SafeScreen';
+import {useFit} from '../hooks/useFit';
 import {useLoyalty} from '../context/LoyaltyContext';
 import {colors, fonts} from '../theme';
 import {brandImage} from '../utils/brandImage';
@@ -30,7 +31,9 @@ const DONE_MS = 1400;
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
   const {width, height} = useWindowDimensions();
-  const layout = scanLayout({width, height, bars: insets.top + insets.bottom});
+  // on a lower phone: the design's frame and close button, scaled down
+  const fit = useFit();
+  const layout = scanLayout({width, height, bars: insets.top + insets.bottom, fit});
   const [permission, requestPermission] = useCameraPermissions();
   const {checkScan, addStamp, redeem, program, promoTitle, brandImages, state} = useLoyalty();
   // the camera reports the same code many times a second - one scan at a time
@@ -173,7 +176,11 @@ export default function ScanScreen() {
         </SafeScreen>
       )}
 
-      <Pressable style={[styles.close, {top: insets.top + 12}]} onPress={leave} accessibilityLabel="Zamknij" hitSlop={12}>
+      <Pressable
+        style={[styles.close, {top: insets.top + 12 * fit.k, left: 16 * fit.k, transform: [{scale: fit.k}]}]}
+        onPress={leave}
+        accessibilityLabel="Zamknij"
+        hitSlop={12}>
         <X color={colors.text} size={28} />
       </Pressable>
 
@@ -252,7 +259,7 @@ const styles = StyleSheet.create({
   },
   close: {
     position: 'absolute',
-    left: 16,
+    transformOrigin: 'top left',
     width: 44,
     height: 44,
     borderRadius: 22,

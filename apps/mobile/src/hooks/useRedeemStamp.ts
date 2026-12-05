@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Animated, Easing} from 'react-native';
 import * as Haptics from 'expo-haptics';
-import {useIsFocused} from 'expo-router';
+import {useNavigation} from 'expo-router';
 
 import {useLoyalty} from '../context/LoyaltyContext';
 
@@ -16,7 +16,7 @@ export const STAMP_TIMING = {fall: 320, shake: 60, hold: 1000, slide: 320};
  */
 export function useRedeemStamp(width: number) {
   const {pendingStamp, clearPendingStamp} = useLoyalty();
-  const focused = useIsFocused();
+  const navigation = useNavigation();
   // created once, kept between renders
   const [scale] = useState(() => new Animated.Value(3));
   const [opacity] = useState(() => new Animated.Value(0));
@@ -24,9 +24,33 @@ export function useRedeemStamp(width: number) {
   const running = useRef(false);
   /** the full card is out; the clean one slides in once it is rendered */
   const awaitingSlideIn = useRef(false);
+  /** the card was left (the reward screen) - the stamp falls only once the card is back */
+  const left = useRef(false);
+  /** counts the card's focus - the screen under the reward screen may not re-render, the events still come */
+  const [focusCount, setFocusCount] = useState(0);
 
   useEffect(() => {
-    if (!focused || !pendingStamp || running.current) {
+    const offBlur = navigation.addListener('blur', () => {
+      left.current = true;
+    });
+    const offFocus = navigation.addListener('focus', () => setFocusCount(n => n + 1));
+    return () => {
+      offBlur();
+      offFocus();
+    };
+  }, [navigation]);
+
+  useEffect(() => {
+    // the card may be mounted anew under the reward screen - then it got no blur, but it is not seen
+    if (!navigation.isFocused()) {
+      left.current = true;
+      return;
+    }
+    if (!pendingStamp) {
+      left.current = false;
+      return;
+    }
+    if (!left.current || running.current) {
       return;
     }
     running.current = true;
@@ -58,7 +82,7 @@ export function useRedeemStamp(width: number) {
         clearPendingStamp();
       });
     });
-  }, [focused, pendingStamp, width, scale, opacity, cardX, clearPendingStamp]);
+  }, [focusCount, navigation, pendingStamp, width, scale, opacity, cardX, clearPendingStamp]);
 
   // the clean card is rendered (pendingStamp went false and React committed it): now it comes in from the right
   useEffect(() => {

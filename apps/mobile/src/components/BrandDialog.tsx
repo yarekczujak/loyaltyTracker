@@ -2,6 +2,7 @@ import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {X} from 'lucide-react-native';
 
+import {useFit} from '../hooks/useFit';
 import {colors, fonts} from '../theme';
 import {BrandButton} from './BrandButton';
 
@@ -18,11 +19,22 @@ type Props = {
   messageAlign?: 'center' | 'justify';
 };
 
-/** the app's own dialog, in the card's style - over the screen it is shown on, no animation */
+/** the backdrop's margin around the dialog */
+const MARGIN = 24;
+const MAX_WIDTH = 420;
+
+/**
+ * the app's own dialog, in the card's style - over the screen it is shown on, no animation; on a lower phone the
+ * design's dialog, scaled down like the screen (fitScreen)
+ */
 export function BrandDialog({title, message, action, onClose, tone = 'reward', messageAlign = 'center'}: Props) {
+  const fit = useFit();
   return (
     <View style={styles.backdrop}>
-      <View style={styles.outer} accessibilityViewIsModal>
+      <View
+        testID="dialog-box"
+        style={[styles.outer, {width: Math.min(fit.width - MARGIN * 2, MAX_WIDTH), transform: [{scale: fit.k}]}]}
+        accessibilityViewIsModal>
         <View style={styles.inner}>
           <Text style={[styles.title, {color: tone === 'warning' ? colors.accent : colors.reward}]}>{title}</Text>
           <Text style={[styles.message, {textAlign: messageAlign}]}>{message}</Text>
@@ -43,13 +55,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: MARGIN,
     backgroundColor: 'rgba(0,0,0,0.6)',
   },
   // two frames, like the card
   outer: {
-    width: '100%',
-    maxWidth: 420,
     padding: 6,
     borderWidth: 2,
     borderColor: colors.text,

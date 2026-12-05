@@ -13,13 +13,14 @@ import {
 } from 'react-native';
 import {router} from 'expo-router';
 import {formatCustomerCode} from '@loyalty/shared';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {BrandDialog} from '../../components/BrandDialog';
+import {Fit} from '../../components/Fit';
 import {SafeScreen} from '../../components/SafeScreen';
 import {StampCard} from '../../components/StampCard';
 import {TILL_CODE, useLoyalty} from '../../context/LoyaltyContext';
 import {FOOTER_TEXT, PLACE} from '../../data/mock';
+import {useFit} from '../../hooks/useFit';
 import {useRedeemStamp} from '../../hooks/useRedeemStamp';
 import {colors} from '../../theme';
 import {brandImage} from '../../utils/brandImage';
@@ -41,8 +42,9 @@ function openPlace() {
  * opens the scanner), the place at the bottom.
  */
 export default function CardScreen() {
-  const insets = useSafeAreaInsets();
-  const {width, height, fontScale} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
+  /** drawn as on the design, scaled down on a lower phone */
+  const fit = useFit();
   const {brandImages, state, refresh, progress, program, promoTitle, redeem} = useLoyalty();
   const blocked = state.customer.blocked === true;
   const [refreshing, setRefreshing] = useState(false);
@@ -57,18 +59,19 @@ export default function CardScreen() {
     }
   };
   const {slot, gap} = homeLayout({
-    width,
-    height,
+    width: fit.width,
+    height: fit.height,
     fontScale,
-    insetTop: insets.top,
-    insetBottom: insets.bottom,
+    insetTop: 0,
+    insetBottom: 0,
     footer: [FOOTER_TEXT.place, FOOTER_TEXT.terms],
   });
-  const {stamping, scale, opacity, cardX} = useRedeemStamp(width);
-  const stampSide = width - SCREEN_PAD * 2;
+  // the cards slide out of the whole screen, not only out of the scaled one
+  const {stamping, scale, opacity, cardX} = useRedeemStamp(width / fit.k);
+  const stampSide = fit.width - SCREEN_PAD * 2;
 
   return (
-    <SafeScreen pad={SCREEN_PAD} style={styles.screen}>
+    <SafeScreen style={styles.screen}>
       {/* the screen fits without scrolling; pulled down, it takes the card from the server */}
       <ScrollView
         testID="card-scroll"
@@ -83,56 +86,58 @@ export default function CardScreen() {
             progressBackgroundColor={colors.surface}
           />
         }>
-        <Animated.View style={{transform: [{translateX: cardX}]}}>
-          <StampCard slot={slot} gap={gap} showFull={stamping} />
-          {stamping && (
-            // the big stamp over the whole card, after the reward was taken
-            <View style={styles.stampBox} pointerEvents="none">
-              <Animated.Image
-                testID="redeem-stamp"
-                source={brandImage(brandImages.stamp, stamp)}
-                resizeMode="contain"
-                accessibilityLabel="Pieczęć Troll Kebab"
-                style={{
-                  width: stampSide,
-                  height: stampSide,
-                  opacity,
-                  transform: [{scale}, {rotate: '-12deg'}],
-                }}
-              />
-            </View>
-          )}
-        </Animated.View>
+        <Fit style={styles.canvas}>
+          <Animated.View style={{transform: [{translateX: cardX}]}}>
+            <StampCard slot={slot} gap={gap} showFull={stamping} />
+            {stamping && (
+              // the big stamp over the whole card, after the reward was taken
+              <View style={styles.stampBox} pointerEvents="none">
+                <Animated.Image
+                  testID="redeem-stamp"
+                  source={brandImage(brandImages.stamp, stamp)}
+                  resizeMode="contain"
+                  accessibilityLabel="Pieczęć Troll Kebab"
+                  style={{
+                    width: stampSide,
+                    height: stampSide,
+                    opacity,
+                    transform: [{scale}, {rotate: '-12deg'}],
+                  }}
+                />
+              </View>
+            )}
+          </Animated.View>
 
-        <View testID="logo-area" style={styles.logoArea}>
-          {/* a blocked card: no scans - the button greyed out */}
+          <View testID="logo-area" style={styles.logoArea}>
+            {/* a blocked card: no scans - the button greyed out */}
+            <Pressable
+              testID="logo-button"
+              style={({pressed}) => [styles.logoBox, pressed && styles.pressed, blocked && styles.disabled]}
+              onPress={() => (progress.full ? setOffer(true) : router.push('/scan'))}
+              disabled={blocked}
+              accessibilityRole="button"
+              accessibilityState={{disabled: blocked}}
+              accessibilityHint="Otwiera skaner kodu przy kasie">
+              <Image source={brandImage(brandImages.logo, logo)} style={styles.logo} resizeMode="contain" accessibilityLabel="Troll Kebab" />
+            </Pressable>
+            {/* the customer's number - the staff finds them by it in the panel; upright along the left edge */}
+            {state.customer.id !== '' && (
+              <View testID="customer-number" style={styles.numberStrip} pointerEvents="none">
+                <Text style={styles.numberText} numberOfLines={1}>
+                  Nr klienta: {formatCustomerCode(state.customer.id)}
+                </Text>
+              </View>
+            )}
+          </View>
+
           <Pressable
-            testID="logo-button"
-            style={({pressed}) => [styles.logoBox, pressed && styles.pressed, blocked && styles.disabled]}
-            onPress={() => (progress.full ? setOffer(true) : router.push('/scan'))}
-            disabled={blocked}
-            accessibilityRole="button"
-            accessibilityState={{disabled: blocked}}
-            accessibilityHint="Otwiera skaner kodu przy kasie">
-            <Image source={brandImage(brandImages.logo, logo)} style={styles.logo} resizeMode="contain" accessibilityLabel="Troll Kebab" />
+            style={({pressed}) => [styles.place, pressed && styles.pressed]}
+            onPress={openPlace}
+            accessibilityRole="link">
+            <Text style={styles.placeText}>{FOOTER_TEXT.place}</Text>
           </Pressable>
-          {/* the customer's number - the staff finds them by it in the panel; upright along the left edge */}
-          {state.customer.id !== '' && (
-            <View testID="customer-number" style={styles.numberStrip} pointerEvents="none">
-              <Text style={styles.numberText} numberOfLines={1}>
-                Nr klienta: {formatCustomerCode(state.customer.id)}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <Pressable
-          style={({pressed}) => [styles.place, pressed && styles.pressed]}
-          onPress={openPlace}
-          accessibilityRole="link">
-          <Text style={styles.placeText}>{FOOTER_TEXT.place}</Text>
-        </Pressable>
-        <Text style={styles.placeText}>{FOOTER_TEXT.terms}</Text>
+          <Text style={styles.placeText}>{FOOTER_TEXT.terms}</Text>
+        </Fit>
       </ScrollView>
 
       {offer && (
@@ -159,10 +164,12 @@ const styles = StyleSheet.create({
   screen: {
     backgroundColor: colors.background,
   },
-  // the side margin inside the scroll view: it cuts what sticks out of it (the customer number in the margin)
   content: {
     flexGrow: 1,
-    paddingHorizontal: SCREEN_PAD,
+  },
+  // the margin around the screen, scaled with it; the customer number stands in the side margin
+  canvas: {
+    padding: SCREEN_PAD,
   },
   stampBox: {
     ...StyleSheet.absoluteFill,

@@ -4,6 +4,7 @@ import {router} from 'expo-router';
 import {formatCustomerCode} from '@loyalty/shared';
 
 import {BrandButton} from '../components/BrandButton';
+import {Fit} from '../components/Fit';
 import {KebabIcon} from '../components/KebabIcon';
 import {SafeScreen} from '../components/SafeScreen';
 import {useLoyalty} from '../context/LoyaltyContext';
@@ -20,17 +21,20 @@ export default function RewardScreen() {
 
   return (
     <SafeScreen style={styles.screen}>
-      <View style={styles.center}>
-        <Text style={styles.small}>POKAŻ TEN EKRAN PRZY KASIE</Text>
-        <KebabIcon size={160} />
-        <Text style={styles.big}>{`${promoTitle.toUpperCase()} GRATIS`}</Text>
-        <Text style={styles.hand}>Siła smaku!</Text>
-        <View style={styles.meta}>
-          <Text style={styles.metaText}>Odebrano: {redeemedAt}</Text>
-          <Text style={styles.metaText}>Klient: {formatCustomerCode(state.customer.id)}</Text>
+      {/* on a lower phone: the design, scaled down */}
+      <Fit>
+        <View style={styles.center}>
+          <Text style={styles.small}>POKAŻ TEN EKRAN PRZY KASIE</Text>
+          <KebabIcon size={160} />
+          <Text style={styles.big}>{`${promoTitle.toUpperCase()} GRATIS`}</Text>
+          <Text style={styles.hand}>Siła smaku!</Text>
+          <View style={styles.meta}>
+            <Text style={styles.metaText}>Odebrano: {redeemedAt}</Text>
+            <Text style={styles.metaText}>Klient: {formatCustomerCode(state.customer.id)}</Text>
+          </View>
         </View>
-      </View>
-      <BrandButton title="Gotowe" variant="outline" onPress={() => router.back()} style={styles.button} />
+        <BrandButton title="Gotowe" variant="outline" onPress={() => router.back()} style={styles.button} />
+      </Fit>
     </SafeScreen>
   );
 }

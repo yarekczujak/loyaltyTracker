@@ -1,5 +1,5 @@
 import {FOOTER_TEXT} from '../src/data/mock';
-import {FOOTER, holePath, homeLayout, LOGO_MIN, scanLayout, SCAN_LOGO_MIN} from '../src/utils/layout';
+import {FIT_DESIGN, fitScreen, FOOTER, holePath, homeLayout, LOGO_MIN, scanLayout, SCAN_LOGO_MIN} from '../src/utils/layout';
 
 // width x height in dp, the system bars, the font scale (Android "font size" setting)
 const FOOTER_LINES = Object.values(FOOTER_TEXT);
@@ -52,6 +52,52 @@ describe('the camera screen', () => {
   test('a tall phone gets a frame bigger than the old 250 dp', () => {
     const s = SCREENS[0];
     expect(scanLayout({width: s.width, height: s.height, bars: s.insetTop + s.insetBottom}).frame).toBeGreaterThan(250);
+  });
+});
+
+describe('the whole screen scaled down on a lower phone', () => {
+  // the room between the system bars
+  const safe = (s: (typeof SCREENS)[number]) => ({width: s.width, height: s.height - s.insetTop - s.insetBottom});
+  const onePlus = homeLayout({...SCREENS[0], width: FIT_DESIGN.width, height: FIT_DESIGN.height, insetTop: 0, insetBottom: 0});
+
+  test('the design: the OnePlus 9 Pro - shown as it is, not scaled', () => {
+    expect(FIT_DESIGN).toEqual(safe(SCREENS[0]));
+    expect(fitScreen(safe(SCREENS[0]))).toEqual({k: 1, ...FIT_DESIGN});
+  });
+
+  test('a taller phone - not scaled, its own size', () => {
+    expect(fitScreen({width: 430, height: 1000})).toEqual({k: 1, width: 430, height: 1000});
+  });
+
+  test('a small phone: the design, smaller by its height - the same picture, narrower', () => {
+    const fit = fitScreen({width: 360, height: 568});
+    expect(fit.k).toBeCloseTo(568 / 863);
+    expect(fit.width).toBe(412);
+    expect(fit.height).toBeCloseTo(863);
+  });
+
+  test.each(SCREENS)('on $name the scaled screen fills the height and fits the width', s => {
+    const fit = fitScreen(safe(s));
+    expect(fit.height * fit.k).toBeCloseTo(safe(s).height);
+    expect(fit.width * fit.k).toBeLessThanOrEqual(safe(s).width + 0.001);
+  });
+
+  test.each(SCREENS.filter(s => s.fontScale === 1))('on $name the card is laid out as on the OnePlus', s => {
+    const fit = fitScreen(safe(s));
+    const l = homeLayout({...s, width: fit.width, height: fit.height, insetTop: 0, insetBottom: 0});
+    expect(l.slot).toBe(onePlus.slot);
+    expect(l.used).toBeLessThanOrEqual(fit.height);
+  });
+
+  test('the scanner on a small phone: the OnePlus frame, scaled; the logo down to the bottom', () => {
+    const fit = fitScreen({width: 360, height: 568});
+    const l = scanLayout({width: 360, height: 640, bars: 72, fit});
+    const design = scanLayout({width: 412, height: 919, bars: 56});
+    expect(l.frame).toBeCloseTo(design.frame * fit.k);
+    expect(l.top).toBeCloseTo(design.top * fit.k);
+    expect(l.gap).toBeCloseTo(design.gap * fit.k);
+    expect(l.logoWidth).toBe(360);
+    expect(l.used).toBeCloseTo(640);
   });
 });
 
